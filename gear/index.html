@@ -358,7 +358,7 @@ const C = { items:'gear_items', events:'gear_events', runs:'gear_runs',
             activity:'gear_activity', config:'gear_config' };
 
 /* ================= state ================= */
-const BUILD = '2026-10-20-b';   // shown at the bottom of More. Bump on any visible change.
+const BUILD = '2026-12-07-a';   // shown at the bottom of More. Bump on any visible change.
 /* WHO CAN HOLD GEAR vs WHO CAN SIGN IN. Added 2026-09-26: Corey took on
    assistants - Rory and others - who hold gear but have no company address and
    no login. Dropping them into ROSTER would have quietly made them pickable
@@ -527,6 +527,23 @@ const uid = p => p + Math.random().toString(36).slice(2,9);
 
 function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function today(){ return ymd(new Date()); }
+/* PAST DAYS LEAVE THE WEEK SCREEN, 2026-12-07. Corey: "Gear for Corey - Sun,
+   Dec 6" was still on the Week tab on Dec 7, pull list 0 of 18 taken. The week
+   ahead list came from upcoming(), which looks back a day on purpose (Today's
+   hand-off cards need yesterday), and the other two lists used the PHONE's date.
+   "Has this day passed" is now asked in America/New_York, where every job is.
+   Today's entries stay all day. Nothing is deleted - past entries are only
+   left out of The week ahead, This weekend and Still to collect. Overdue gear
+   is unaffected: "not back yet" reads the items, not these entries. */
+function todayNY(){
+  try {
+    const p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
+    return p.year + '-' + p.month + '-' + p.day;
+  } catch (e) { return today(); }
+}
+function isPastNY(dateStr){ return !!dateStr && String(dateStr) < todayNY(); }
 function parseYMD(s){ const [y,m,d]=String(s).split('-').map(Number); return new Date(y,(m||1)-1,d||1); }
 function dayDiff(a,b){ return Math.round((parseYMD(b)-parseYMD(a))/86400000); }
 /* just the date, no "In 4 days -" prefix. Use this anywhere the date sits
@@ -768,9 +785,12 @@ function gearAfter(ev){ return gearChain(ev, 'after'); }
 function gearBefore(ev){ return gearChain(ev, 'before'); }
 /* The one-line versions for an event card. Before first: "get it from Justin"
    is the thing to act on; "Corey needs it next" is the thing to remember. */
-function chainLines(e){
-  return gearBefore(e).map(c => c.who + ' has ' + c.n + ' ' + c.pool + ' on ' + plainDay(c.date) + ' - get it from ' + c.who)
-    .concat(gearAfter(e).map(c => c.who + ' needs ' + c.n + ' ' + c.pool + ' on ' + plainDay(c.date)));
+function chainLines(e, hidePast){
+  /* hidePast: the Week screen only (2026-12-07). A past assignment is not a
+     reason to send someone to that person - real holdings show as checked out. */
+  const keep = c => !hidePast || !isPastNY(c.date);
+  return gearBefore(e).filter(keep).map(c => c.who + ' has ' + c.n + ' ' + c.pool + ' on ' + plainDay(c.date) + ' - get it from ' + c.who)
+    .concat(gearAfter(e).filter(keep).map(c => c.who + ' needs ' + c.n + ' ' + c.pool + ' on ' + plainDay(c.date)));
 }
 function myEvents(){
   const t = today();
@@ -876,7 +896,7 @@ function comingSunday(){
 function weekendEvents(who){
   const end = comingSunday();
   return S.events
-    .filter(e => dayDiff(today(), e.date) >= 0 && dayDiff(e.date, end) >= 0)
+    .filter(e => dayDiff(today(), e.date) >= 0 && dayDiff(e.date, end) >= 0 && !isPastNY(e.date))
     .filter(e => !who || [e.dj, e.dj2, e.dj3].some(n => n && String(n).toLowerCase().includes(who.toLowerCase())))
     .sort((a,b) => a.date.localeCompare(b.date) || String(a.time||'').localeCompare(String(b.time||'')));
 }
@@ -1004,7 +1024,7 @@ function stillToCollect(days){
   const horizon = Number(days) > 0 ? Number(days) : HORIZON_DAYS;
   const end = addDaysY(today(), horizon);
   const evs = S.events.filter(e => e.date
-    && dayDiff(today(), e.date) >= 0 && dayDiff(e.date, end) >= 0);
+    && dayDiff(today(), e.date) >= 0 && dayDiff(e.date, end) >= 0 && !isPastNY(e.date));
   /* SUM WITHIN A DAY, MAX ACROSS DAYS. Corey 2026-09-27: "it shows 8 uplights
      for cj needed. but he has his 16. how did that happen."
 
@@ -1707,7 +1727,9 @@ function viewGear(){
    More > Check gear data, because until the CRM Systems are dialled in it is a
    data-quality tool, not a wedding-day warning. 2026-08-11. */
 function viewWeek(){
-  const evs = upcoming(HORIZON_DAYS);
+  /* upcoming() itself still includes yesterday - Today's hand-off cards use it.
+     Only this screen drops past days (see isPastNY). 2026-12-07. */
+  const evs = upcoming(HORIZON_DAYS).filter(e => !isPastNY(e.date));
   const wknd = weekendEvents();
   const late = overdueByPerson();   // still read by the "Who's got what" cards below
   let h = '';
@@ -1795,7 +1817,7 @@ function viewWeek(){
   h += '<h2 class="sec">The week ahead</h2>';
   Object.keys(byDate).sort().forEach(d => {
     h += '<p class="tiny" style="margin:.9rem 0 .35rem;font-weight:700">' + esc(prettyDay(d)) + '</p>';
-    byDate[d].forEach(e => { h += evCard(e, 0, chainLines(e)); });
+    byDate[d].forEach(e => { h += evCard(e, 0, chainLines(e, true)); });
   });
   h += '<button class="btn ghost sm" style="width:100%;margin-top:1rem" data-view="import">Import or add events</button>';
 
