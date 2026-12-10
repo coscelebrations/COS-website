@@ -422,7 +422,7 @@ function ensureFb(){
 }
 
 const C = { venues:'venue_list', reports:'venue_reports', photos:'venue_photos', roles:'venue_roles' };
-const BUILD = '2026-12-10-a';   // shown at the bottom of More. Bump on any visible change.
+const BUILD = '2026-12-10-b';   // shown at the bottom of More. Bump on any visible change.
 
 /* ---- ROLES ----
    Corey is the OWNER: always an approver, and the only one who can hand the
@@ -473,7 +473,11 @@ const SECTIONS = [
 ];
 const FIELDS = [
   { key:'early_ok',     sec:'early', label:'Is early arrival OK?', type:'chips', opts:['Yes','No','Ask first'] },
-  { key:'early_time',   sec:'early', label:'Earliest time allowed', type:'time' },
+  /* Corey 2026-12-10: venues often say "3 hours before guests" instead of a
+     clock time, so this takes either one. */
+  { key:'early_time',   sec:'early', label:'Earliest time allowed', type:'chipsTime',
+    opts:['1 hr before guests','2 hrs before guests','3 hrs before guests','4+ hrs before guests'],
+    hint:'Tap one, or pick a clock time below.' },
   { key:'early_contact',sec:'early', label:'Who to contact to get in', type:'text', ph:'Name and phone' },
 
   { key:'park',         sec:'load',  label:'Where to park', type:'text', ph:'e.g. Back lot by the kitchen door' },
@@ -576,7 +580,7 @@ function fmt(key, v){
   const f = FIELD[key];
   if (isEmpty(v)) return '';
   if (Array.isArray(v)) return v.join(', ');
-  if (f && f.type === 'time') return time12(v);
+  if (f && (f.type === 'time' || f.type === 'chipsTime') && /^\d\d:\d\d/.test(v)) return time12(v);
   return String(v);
 }
 function isApprover(){
@@ -783,10 +787,11 @@ function saveDraft(){
    approver's Edit box, so the same code draws both. */
 function fieldInput(f, value, scope){
   const k = esc(f.key), sc = scope;
-  if (f.type === 'chips' || f.type === 'chipsText') {
+  if (f.type === 'chips' || f.type === 'chipsText' || f.type === 'chipsTime') {
     const isOpt = f.opts.includes(value);
     let h = '<div class="chips wrap" data-chipset="' + k + '">' + f.opts.map(o =>
       '<button type="button" class="chip big" data-act="chip" data-sc="' + sc + '" data-k="' + k + '" data-v="' + esc(o) + '" aria-pressed="' + (value === o) + '">' + esc(o) + '</button>').join('') + '</div>';
+    if (f.type === 'chipsTime') h += '<input type="time" style="margin-top:.3rem" data-in="' + sc + '" data-k="' + k + '" value="' + esc(isOpt ? '' : (value||'')) + '">';
     if (f.type === 'chipsText') h += '<input type="text" data-in="' + sc + '" data-k="' + k + '" placeholder="' + esc(f.ph||'') + '" value="' + esc(isOpt ? '' : (value||'')) + '">';
     return h;
   }
@@ -1251,7 +1256,7 @@ document.addEventListener('input', e => {
     const k = t.dataset.k, f = FIELD[k];
     if (t.dataset.in === 'a') { S.draft.answers[k] = t.value; saveDraft(); }
     else if (S.rv) S.rv.edits[k] = t.value;
-    if (f && f.type === 'chipsText' && t.value) {
+    if (f && (f.type === 'chipsText' || f.type === 'chipsTime') && t.value) {
       const set = t.parentElement.querySelector('[data-chipset="' + k + '"]');
       if (set) set.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed','false'));
     }
