@@ -4,6 +4,7 @@ Disallow: /green-room/
 Disallow: /tracker/
 Disallow: /tracker-legacy/
 Disallow: /gear/
+Disallow: /venues/
 Disallow: /group-reply/
 
 # AI Search Crawlers - explicitly allowed

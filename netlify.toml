@@ -154,6 +154,22 @@
     Cache-Control = "no-store"
     X-Robots-Tag = "noindex, nofollow, noarchive"
 
+# Venue Intel at /venues/ is the fifth internal team tool, added 2026-12-10.
+# Same shape as /gear/: never cache, never index. It holds venue Wi-Fi
+# passwords, which only ever load from Firestore after sign-in - nothing
+# secret is in the page files themselves.
+[[headers]]
+  for = "/venues/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[[headers]]
+  for = "/venues"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
 # INTERNAL FILES MUST NOT BE SERVED. publish = "." makes every repo file a public URL;
 # on 2026-09-17 these returned 200 on the live domain. Netlify has no /*.md splat, so
 # root files are listed by name; folders use a trailing splat. "to" is the homepage

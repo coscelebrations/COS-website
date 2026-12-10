@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<!-- Venue Intel. Added 2026-12-10. Fourth internal team app, built the same way
+     as the Gear Room (/gear/): one page, same Firebase project, same logins,
+     same look. The styles below the "venue intel" marker are the only new ones;
+     everything above it is copied from gear/index.html so the two apps match.
+     Never cached, never indexed: see the /venues/ block in netlify.toml. -->
+<meta http-equiv="Cache-Control" content="no-store">
+<title>Venue Intel</title>
+<meta name="theme-color" content="#722F37">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Venue Intel">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{
+  --merlot:#722F37; --merlot-dark:#5C262D; --rose:#E8C4C8; --soft-pink:#F8F0F0;
+  --cream:#FFFBFA; --charcoal:#2D2A2B; --text-soft:#4A4547; --neutral:#6B6669;
+  --ae-blue:#1B5E7E;
+  --red:#B0303D; --red-bg:#FBEAEC;
+  --green:#2E7D5A; --green-bg:#E6F2EC;
+  --amber:#8B6914; --amber-bg:#FBF3DF;
+  --line:#EADFE0;
+  --shadow:0 1px 2px rgba(0,0,0,.04);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--cream);color:var(--charcoal);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{padding-bottom:env(safe-area-inset-bottom)}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--merlot)}
+
+/* ---------- shell ---------- */
+.wrap{max-width:600px;margin:0 auto;padding:0 1rem 6.5rem}
+header.bar{position:sticky;top:0;z-index:40;background:var(--cream);
+  padding:calc(env(safe-area-inset-top) + .75rem) 0 .6rem;
+  border-bottom:1px solid var(--line);display:flex;align-items:center;gap:.6rem}
+header.bar h1{font-size:1.15rem;margin:0;color:var(--merlot);font-weight:650;letter-spacing:-.01em;flex:1}
+/* .home-link, not .back: .back (below) is the in-app view button with its own chevron. */
+header.bar .home-link{font-size:.78rem;color:var(--merlot);text-decoration:none;white-space:nowrap;flex:none}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--neutral);flex:none}
+.dot[data-s=synced]{background:var(--green)}
+.dot[data-s=syncing]{background:#C9A54D;animation:blink 1s ease-in-out infinite}
+.dot[data-s=offline]{background:var(--neutral)}
+.dot[data-s=error]{background:var(--red)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+.whobtn{background:none;border:1px solid var(--line);border-radius:999px;
+  padding:.3rem .7rem;font-size:.78rem;color:var(--text-soft);cursor:pointer}
+
+/* ---------- tab bar ---------- */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(255,251,250,.96);
+  backdrop-filter:saturate(180%) blur(12px);border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(4,1fr);
+  padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{background:none;border:0;padding:.55rem 0 .5rem;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:.18rem;
+  font-size:.68rem;letter-spacing:.02em;color:var(--neutral);font-weight:550}
+nav.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-current=page]{color:var(--merlot)}
+nav.tabs .pip{position:absolute;transform:translate(14px,-4px);min-width:16px;height:16px;
+  border-radius:9px;background:var(--red);color:#fff;font-size:.6rem;font-weight:700;
+  display:flex;align-items:center;justify-content:center;padding:0 4px}
+
+/* ---------- generic ---------- */
+h2.sec{font-size:.72rem;color:var(--neutral);text-transform:uppercase;letter-spacing:.1em;
+  font-weight:700;margin:1.6rem 0 .6rem}
+h2.sec:first-child{margin-top:1.1rem}
+/* Category bands. Corey 2026-09-25: "for each category, dj gear, lighting etc
+   those can be highlighted or something to make them stand out just a bit. its
+   all very one color right now" - the headings were the same grey as everything
+   else, so the groups never separated.
+
+   Merlot on blush is about 9:1 contrast, comfortably past the 4.5:1 in Rule #14.
+   Scoped to a modifier rather than restyling h2.sec, which is used in 31 places
+   and mostly is not a category. */
+h2.sec.cat, h3.sub{
+  background:var(--soft-pink); color:var(--merlot);
+  font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em;
+  padding:.38rem .65rem; border-radius:8px; margin:1.3rem 0 .5rem;
+}
+h2.sec.cat:first-child, h3.sub:first-of-type{margin-top:.8rem}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:1rem;
+  margin-bottom:.7rem;box-shadow:var(--shadow)}
+.muted{color:var(--text-soft);font-size:.87rem;line-height:1.5}
+.tiny{font-size:.75rem;color:var(--neutral)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;
+  min-height:46px;padding:.7rem 1.05rem;border-radius:11px;border:1px solid var(--line);
+  background:#fff;font-weight:600;font-size:.92rem;cursor:pointer;width:100%}
+.btn.primary{background:var(--merlot);border-color:var(--merlot);color:#fff}
+.btn.primary:active{background:var(--merlot-dark)}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--red);border-color:var(--rose)}
+.btn.sm{min-height:38px;padding:.4rem .8rem;font-size:.82rem;width:auto}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+.pill{display:inline-block;padding:.18rem .55rem;border-radius:999px;font-size:.7rem;
+  font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.pill.cos{background:var(--soft-pink);color:var(--merlot)}
+.pill.ae{background:#E8F1F6;color:var(--ae-blue)}
+.pill.in{background:var(--green-bg);color:var(--green)}
+.pill.out{background:var(--amber-bg);color:var(--amber)}
+.pill.repair{background:var(--red-bg);color:var(--red)}
+.pill.retired{background:#EFEDED;color:var(--neutral)}
+.banner{border-radius:12px;padding:.8rem .9rem;font-size:.85rem;line-height:1.45;margin:.9rem 0}
+.banner.warn{background:var(--red-bg);color:#7A1E29;border:1px solid #F0C9CE}
+.banner.info{background:var(--soft-pink);color:var(--merlot);border:1px solid var(--rose)}
+.banner.ok{background:var(--green-bg);color:#1F5B41;border:1px solid #C4E2D3}
+/* only the leading title goes on its own line - a <b> mid-sentence must stay inline */
+.banner > b:first-child{display:block;margin-bottom:.2rem}
+.empty{text-align:center;padding:3rem 1rem;color:var(--neutral)}
+.empty svg{width:44px;height:44px;stroke:var(--rose);fill:none;stroke-width:1.4;margin-bottom:.8rem}
+label.fl{display:block;font-size:.78rem;font-weight:650;color:var(--text-soft);
+  margin:.9rem 0 .3rem;letter-spacing:.01em}
+input[type=text],input[type=date],input[type=time],input[type=email],
+input[type=password],select,textarea{width:100%;padding:.7rem .8rem;border:1px solid var(--line);
+  border-radius:10px;background:#fff;font-size:16px}
+textarea{min-height:130px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--rose);outline-offset:1px;border-color:var(--merlot)}
+
+/* ---------- event card ---------- */
+.ev{background:#fff;border:1px solid var(--line);border-left:4px solid var(--merlot);
+  border-radius:14px;padding:.95rem 1rem;margin-bottom:.7rem;box-shadow:var(--shadow);
+  cursor:pointer;position:relative}
+.ev.ae{border-left-color:var(--ae-blue)}
+.ev.conflict{border-color:var(--red);box-shadow:0 2px 10px rgba(176,48,61,.14)}
+.ev .when{font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--neutral)}
+.ev .who{font-size:1.12rem;font-weight:650;margin:.15rem 0 .1rem;letter-spacing:-.01em}
+.ev .venue{font-size:.87rem;color:var(--text-soft)}
+.ev .meta{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.6rem}
+.ev .arrow{position:absolute;right:.9rem;top:50%;transform:translateY(-50%);
+  width:8px;height:8px;border-right:2px solid var(--rose);border-top:2px solid var(--rose);
+  rotate:45deg}
+.svcs{font-size:.78rem;color:var(--neutral);margin-top:.35rem}
+
+/* ---------- checklist ---------- */
+.progress{height:6px;border-radius:4px;background:var(--soft-pink);overflow:hidden;margin:.7rem 0 .2rem}
+.progress i{display:block;height:100%;background:var(--merlot);border-radius:4px;
+  transition:width .35s cubic-bezier(.4,1.3,.5,1)}
+.check{display:flex;gap:.8rem;align-items:flex-start;width:100%;text-align:left;
+  background:#fff;border:1px solid var(--line);border-radius:12px;padding:.85rem .9rem;
+  margin-bottom:.5rem;cursor:pointer;transition:background .15s,border-color .15s}
+.check:active{background:var(--soft-pink)}
+.check .box{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--rose);
+  display:flex;align-items:center;justify-content:center;margin-top:-1px;
+  transition:background .2s,border-color .2s,transform .2s}
+.check .box svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:3;
+  stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.5);
+  transition:opacity .18s,transform .22s cubic-bezier(.4,1.6,.5,1)}
+.check .txt{font-size:.93rem;line-height:1.4;padding-top:.15rem}
+.check[data-on="1"]{border-color:var(--green-bg);background:#FAFDFB}
+.check[data-on="1"] .box{background:var(--green);border-color:var(--green);transform:scale(1.04)}
+.check[data-on="1"] .box svg{opacity:1;transform:scale(1)}
+.check[data-on="1"] .txt{color:var(--neutral);text-decoration:line-through;text-decoration-color:var(--rose)}
+.alldone{text-align:center;padding:2rem 1rem;background:var(--green-bg);border-radius:14px;
+  color:#1F5B41;margin-bottom:.9rem}
+.alldone .big{font-size:1.35rem;font-weight:650;margin-bottom:.25rem}
+
+/* ---------- item rows ---------- */
+.item{display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;background:#fff;
+  border:1px solid var(--line);border-radius:11px;padding:.7rem .85rem;margin-bottom:.4rem;cursor:pointer}
+.item .nm{flex:1;min-width:0}
+.item .nm b{display:block;font-size:.92rem;font-weight:600;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.item .nm span{font-size:.74rem;color:var(--neutral)}
+.item.out{background:#FEFCF6}
+.item.repair{background:#FDF7F8;border-color:#F0C9CE}
+.chips{display:flex;gap:.4rem;overflow-x:auto;padding:.15rem 0 .6rem;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:.4rem .8rem;border-radius:999px;border:1px solid var(--line);
+  background:#fff;font-size:.8rem;cursor:pointer;white-space:nowrap;font-weight:550}
+.chip[aria-pressed=true]{background:var(--merlot);border-color:var(--merlot);color:#fff}
+.search{position:relative;margin:.2rem 0 .6rem}
+.search input{padding-left:2.2rem}
+.search svg{position:absolute;left:.7rem;top:50%;transform:translateY(-50%);width:17px;height:17px;
+  stroke:var(--neutral);fill:none;stroke-width:2}
+
+/* ---------- sheet ---------- */
+.scrim{position:fixed;inset:0;background:rgba(45,42,43,.45);z-index:60;opacity:0;
+  pointer-events:none;transition:opacity .22s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--cream);
+  border-radius:20px 20px 0 0;max-height:88vh;overflow-y:auto;
+  transform:translateY(102%);transition:transform .28s cubic-bezier(.3,.9,.35,1);
+  padding:0 1rem calc(1.4rem + env(safe-area-inset-bottom));
+  box-shadow:0 -6px 30px rgba(0,0,0,.16)}
+.sheet.on{transform:translateY(0)}
+.sheet .grab{width:38px;height:4px;border-radius:3px;background:var(--rose);margin:.6rem auto 1rem}
+.sheet h3{margin:0 0 .2rem;font-size:1.2rem;letter-spacing:-.01em}
+.kv{display:flex;justify-content:space-between;gap:1rem;padding:.5rem 0;border-bottom:1px solid var(--line);font-size:.87rem}
+.kv:last-of-type{border-bottom:0}
+.kv span{color:var(--neutral)}
+.kv b{font-weight:600;text-align:right}
+
+/* ---------- pull list ---------- */
+.kitblk{margin-bottom:1rem}
+.kitblk h4{margin:0 0 .1rem;font-size:.95rem;font-weight:650}
+.kitblk .kn{font-size:.76rem;color:var(--neutral);margin-bottom:.5rem}
+.conflictrow{background:var(--red-bg);border-color:#F0C9CE}
+.conflictrow .nm span{color:var(--red);font-weight:600}
+.sticky-act{position:sticky;bottom:calc(58px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(255,251,250,0),var(--cream) 32%);
+  padding:1rem 0 .5rem;margin-top:.5rem}
+
+/* ---------- misc rows ---------- */
+.navrow{display:flex;align-items:center;gap:.8rem;width:100%;background:#fff;
+  border:1px solid var(--line);border-radius:12px;padding:.85rem .9rem;margin-bottom:.5rem;
+  cursor:pointer;text-align:left;font-size:.93rem;font-weight:550}
+.navrow svg{width:19px;height:19px;stroke:var(--merlot);fill:none;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;flex:none}
+.navrow .grow{flex:1}
+.navrow .go{width:7px;height:7px;border-right:2px solid var(--rose);border-top:2px solid var(--rose);rotate:45deg}
+.log{font-size:.82rem;padding:.55rem 0;border-bottom:1px solid var(--line);line-height:1.45}
+.log:last-child{border-bottom:0}
+.log b{font-weight:650}
+.log em{font-style:normal;color:var(--neutral);font-size:.74rem;display:block;margin-top:.1rem}
+.back{background:none;border:0;color:var(--merlot);font-size:.85rem;font-weight:600;
+  padding:.7rem 0 .2rem;cursor:pointer;display:flex;align-items:center;gap:.35rem}
+.back::before{content:'';width:7px;height:7px;border-left:2px solid var(--merlot);
+  border-bottom:2px solid var(--merlot);rotate:45deg}
+table.prev{width:100%;border-collapse:collapse;font-size:.76rem;margin-top:.6rem}
+table.prev th{text-align:left;padding:.35rem .4rem;background:var(--soft-pink);color:var(--merlot);
+  font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+table.prev td{padding:.35rem .4rem;border-bottom:1px solid var(--line);vertical-align:top}
+.scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.toast{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));
+  transform:translate(-50%,14px);z-index:90;background:var(--charcoal);color:#fff;
+  padding:.65rem 1.05rem;border-radius:999px;font-size:.85rem;font-weight:550;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- sign in ---------- */
+.gate{max-width:380px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 3rem) 1.2rem 3rem}
+.gate h1{color:var(--merlot);font-size:1.6rem;margin:0 0 .3rem;letter-spacing:-.02em}
+.gate .sub{color:var(--text-soft);font-size:.92rem;line-height:1.5;margin-bottom:1.6rem}
+.err{color:var(--red);font-size:.83rem;margin-top:.7rem;min-height:1.1em}
+.hr{display:flex;align-items:center;gap:.8rem;margin:1.5rem 0;color:var(--neutral);font-size:.75rem}
+.hr::before,.hr::after{content:'';flex:1;height:1px;background:var(--line)}
+.hide{display:none !important}
+/* FIXED 2026-09-27. Corey: "when im on desktop, the tab below that has today,
+   gear, week, more is hovering over the usual last button on the screen."
+   This cut .wrap's bottom padding from 6.5rem to 2rem on wide screens while
+   nav.tabs stays position:fixed at the bottom - it only gets centred and
+   rounded here, it never stops floating. So the bar sat on top of the last
+   ~50px of every screen. The padding is what clears the bar; it has to stay
+   whatever the width. */
+@media (min-width:620px){nav.tabs{max-width:600px;margin:0 auto;border-radius:16px 16px 0 0;border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+
+/* ==================== venue intel (new styles only) ==================== */
+nav.tabs.three{grid-template-columns:repeat(3,1fr)}
+nav.tabs button{position:relative}
+.chips.wrap{flex-wrap:wrap;overflow:visible;padding-bottom:.2rem}
+.chip.big{padding:.6rem 1rem;font-size:.88rem;min-height:42px}
+.q{margin-bottom:.2rem}
+.q .hint{font-size:.74rem;color:var(--neutral);margin:-.15rem 0 .35rem}
+.secblk{background:#fff;border:1px solid var(--line);border-radius:14px;padding:.3rem 1rem 1rem;margin-bottom:.8rem}
+.secblk > h3{font-size:.95rem;margin:.8rem 0 0;color:var(--merlot)}
+textarea.plain{font-family:inherit;font-size:16px;min-height:80px}
+.vrow{display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;background:#fff;
+  border:1px solid var(--line);border-radius:12px;padding:.8rem .9rem;margin-bottom:.45rem;cursor:pointer}
+.vrow .nm{flex:1;min-width:0}
+.vrow .nm b{display:block;font-size:.95rem;font-weight:600}
+.vrow .nm span{font-size:.76rem;color:var(--neutral)}
+.vrow .go{width:7px;height:7px;border-right:2px solid var(--rose);border-top:2px solid var(--rose);rotate:45deg;flex:none}
+.fact{padding:.6rem 0;border-bottom:1px solid var(--line)}
+.fact:last-child{border-bottom:0}
+.fact .lb{font-size:.74rem;color:var(--neutral);font-weight:650;letter-spacing:.02em}
+.fact .val{font-size:.95rem;margin:.12rem 0;white-space:pre-wrap;word-break:break-word}
+.fact .when{font-size:.7rem;color:var(--neutral)}
+.reveal{background:none;border:1px dashed var(--rose);border-radius:8px;padding:.25rem .6rem;
+  color:var(--merlot);font-size:.85rem;cursor:pointer}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:.45rem;margin-top:.5rem}
+.photos figure{margin:0;background:var(--soft-pink);border-radius:10px;overflow:hidden;position:relative;aspect-ratio:1/1}
+.photos img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.photos figcaption{position:absolute;left:0;right:0;bottom:0;background:rgba(45,42,43,.6);color:#fff;
+  font-size:.62rem;padding:.2rem .35rem;font-weight:600}
+.phslot{display:flex;align-items:center;gap:.7rem;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.phslot:last-child{border-bottom:0}
+.phslot .thumb{width:54px;height:54px;border-radius:9px;background:var(--soft-pink);flex:none;object-fit:cover}
+.phslot .grow{flex:1;font-size:.88rem;font-weight:550}
+.phslot input[type=file]{display:none}
+/* review: report vs venue page */
+.cmp{background:#fff;border:1px solid var(--line);border-radius:12px;padding:.75rem .8rem;margin-bottom:.55rem}
+.cmp.conflict{border-left:4px solid var(--red)}
+.cmp.new{border-left:4px solid var(--green)}
+.cmp.same{border-left:4px solid var(--rose)}
+.cmp .lb{font-size:.8rem;font-weight:650;margin-bottom:.4rem}
+.cmp .cols{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.cmp .col{background:var(--cream);border-radius:8px;padding:.45rem .55rem;font-size:.85rem;
+  white-space:pre-wrap;word-break:break-word;min-height:2.2rem}
+.cmp .col small{display:block;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--neutral);font-weight:700;margin-bottom:.15rem}
+.cmp .col.none{color:var(--neutral);font-style:italic}
+.dec{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin-top:.55rem}
+.dec button{min-height:40px;border-radius:9px;border:1px solid var(--line);background:#fff;
+  font-weight:650;font-size:.84rem;cursor:pointer}
+.dec button[data-on="1"][data-d=approve]{background:var(--green);border-color:var(--green);color:#fff}
+.dec button[data-on="1"][data-d=edit]{background:var(--amber);border-color:var(--amber);color:#fff}
+.dec button[data-on="1"][data-d=skip]{background:var(--neutral);border-color:var(--neutral);color:#fff}
+.edbox{margin-top:.5rem;padding:.6rem;border-radius:9px;background:var(--amber-bg)}
+.grp{display:flex;align-items:center;gap:.5rem;margin:1.2rem 0 .5rem}
+.grp b{font-size:.72rem;text-transform:uppercase;letter-spacing:.1em}
+.grp .n{font-size:.7rem;color:var(--neutral)}
+.grp.conflict b{color:var(--red)} .grp.new b{color:var(--green)} .grp.same b{color:var(--neutral)}
+.pill.pending{background:var(--amber-bg);color:var(--amber)}
+.pill.done{background:var(--green-bg);color:var(--green)}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;
+  border-radius:10px;background:var(--red);color:#fff;font-size:.7rem;font-weight:700;padding:0 6px;margin-left:.35rem}
+.bigimg{width:100%;border-radius:12px;display:block}
+</style>
+</head>
+<body>
+
+<!-- ============ SIGN IN ============ -->
+<div class="gate hide" id="gate">
+  <h1>Venue Intel</h1>
+  <p class="sub">What the last DJ learned at each venue: load-in, power, sound rules, Wi-Fi and the rest.</p>
+  <label class="fl" for="gEmail">Email</label>
+  <input type="email" id="gEmail" autocomplete="username" placeholder="you@coscelebrations.com">
+  <label class="fl" for="gPass">Password</label>
+  <input type="password" id="gPass" autocomplete="current-password">
+  <div class="err" id="gErr"></div>
+  <button class="btn primary" id="gSignIn" style="margin-top:.9rem">Sign in</button>
+  <button class="btn ghost sm" id="gReset" style="width:100%;margin-top:.5rem;border:0;color:var(--neutral)">Forgot password</button>
+  <p class="tiny" style="margin-top:1rem;line-height:1.5">Same email and password as The Green Room and the Gear Room.</p>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hide">
+  <div class="wrap">
+    <header class="bar">
+      <a class="home-link" href="/green-room/" title="Back to The Green Room">&lsaquo; green room</a>
+      <h1 id="ttl">Venue Intel</h1>
+      <span class="dot" id="dot" data-s="offline" title="sync"></span>
+      <span class="whobtn" id="whoBtn" style="cursor:default">-</span>
+    </header>
+    <main id="view"></main>
+  </div>
+
+  <nav class="tabs three" id="tabs">
+    <button data-tab="venues" aria-current="page">
+      <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      <span>Venues</span>
+    </button>
+    <button data-tab="report">
+      <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14h6M12 11v6"/></svg>
+      <span>Report</span>
+    </button>
+    <button data-tab="waiting" id="tabWaiting" class="hide">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span>Waiting</span>
+    </button>
+    <button data-tab="more">
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+      <span>More</span>
+    </button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { SEED_VENUES } from './seed.js';
+
+/* ============================================================================
+   VENUE INTEL - added 2026-12-10 (Phase 1).
+
+   How it fits together, in plain words:
+     1. A DJ fills out a report after a gig (Report tab). It is saved to
+        venue_reports with status "pending". It does NOT touch the venue page.
+     2. An approver (Corey for now) opens the Waiting tab, sees the report next
+        to what the venue page says today, sorted into New / Same / Conflict,
+        and taps Approve, Edit or Skip on each item, then Save.
+     3. Only approved items are copied onto the venue (venue_list). Each fact
+        keeps the date it was last confirmed.
+     4. The raw report is never changed or deleted. The Firestore rules enforce
+        that, not just this page (see RULES below).
+
+   Same Firebase project, same sign-in and the same lazy loading as the Gear
+   Room. The Green Room shows the waiting count on its "Venue Intel" button.
+
+   NOT in Phase 1 (Corey, 2026-12-10): alerts or emails, sending anything to
+   Skool, AI summaries, linking to the gear report.
+   ========================================================================== */
+
+const FB_BASE = "https://www.gstatic.com/firebasejs/12.13.0/";
+const firebaseConfig = {
+  apiKey: "AIzaSyAaUvaWjrlkwp5q7qqlWPAJiiL7lVTvVgU",
+  authDomain: "cos-tracker-35556.firebaseapp.com",
+  projectId: "cos-tracker-35556",
+  storageBucket: "cos-tracker-35556.firebasestorage.app",
+  messagingSenderId: "821506336514",
+  appId: "1:821506336514:web:81f22281f7bcb40a93041b"
+};
+
+let auth = null, db = null, fb = {};
+let fbPromise = null;
+function ensureFb(){
+  if (fbPromise) return fbPromise;
+  fbPromise = (async () => {
+    const [a, au, fs] = await Promise.all([
+      import(FB_BASE + "firebase-app.js"),
+      import(FB_BASE + "firebase-auth.js"),
+      import(FB_BASE + "firebase-firestore.js")
+    ]);
+    const app = a.initializeApp(firebaseConfig);
+    auth = au.getAuth(app);
+    /* Saved-on-the-phone cache, so a report sent with no signal survives the
+       DJ closing the browser and goes out next time the app opens. */
+    try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
+    catch (e) { db = fs.getFirestore(app); }
+    fb = { ...au, ...fs };
+    return true;
+  })().catch(e => { fbPromise = null; throw e; });
+  return fbPromise;
+}
+
+const C = { venues:'venue_list', reports:'venue_reports', photos:'venue_photos', roles:'venue_roles' };
+const BUILD = '2026-12-10-a';   // shown at the bottom of More. Bump on any visible change.
+
+/* ---- ROLES ----
+   Corey is the OWNER: always an approver, and the only one who can hand the
+   approver role to someone else. That is a tap in More > Who can approve, not
+   a code change. The list lives in Firestore at venue_roles/main and the
+   Firestore rules read the same list, so a phone cannot just claim the role. */
+const OWNER_EMAIL = 'corey@coscelebrations.com';
+
+/* Copied from gear/index.html so a login maps to the same name in both apps.
+   If you add someone there, add them here too. */
+const PEOPLE = [
+  { name:'Corey',  email:'corey@coscelebrations.com' },
+  { name:'Kyle',   email:'kyle@coscelebrations.com' },
+  { name:'CJ',     email:'cj@coscelebrations.com' },
+  { name:'Noah',   email:'noah@coscelebrations.com' },
+  { name:'Greg',   email:'djczone@gmail.com' },
+  { name:'Mikey',  email:'michael@coscelebrations.com' },
+  { name:'Justin', email:'justin@coscelebrations.com' },
+  { name:'Cole',   email:'cole@coscelebrations.com' },
+  { name:'Matt Connelly' },
+  { name:'Gavin',  email:'gavin@coscelebrations.com' }
+];
+const DJ_NAMES = PEOPLE.map(p => p.name);
+function nameForLogin(email){
+  const e = String(email || '').toLowerCase().trim();
+  const p = PEOPLE.find(p => p.email && p.email.toLowerCase() === e);
+  return p ? p.name : '';
+}
+
+/* ---- THE REPORT ----
+   One entry per thing a DJ can tell us. `key` is what is saved, so NEVER
+   rename a key once reports exist: old reports and venue pages would lose it.
+   Change the label or the options freely.
+   Types: chips (pick one), multi (pick any), chipsText (pick one or type),
+          text, long (a few lines), time. */
+const SECTIONS = [
+  { id:'early', title:'Getting there early' },
+  { id:'load',  title:'Load-in' },
+  { id:'power', title:'Power' },
+  { id:'gaff',  title:'Gaff tape' },
+  { id:'sound', title:'Sound rules' },
+  { id:'fx',    title:'Effects NOT allowed' },
+  { id:'coord', title:'Venue coordinator' },
+  { id:'wifi',  title:'Wi-Fi' },
+  { id:'cell',  title:'Cell signal' },
+  { id:'setup', title:'Setup spot' },
+  { id:'tip',   title:'Tip for the next guy' }
+];
+const FIELDS = [
+  { key:'early_ok',     sec:'early', label:'Is early arrival OK?', type:'chips', opts:['Yes','No','Ask first'] },
+  { key:'early_time',   sec:'early', label:'Earliest time allowed', type:'time' },
+  { key:'early_contact',sec:'early', label:'Who to contact to get in', type:'text', ph:'Name and phone' },
+
+  { key:'park',         sec:'load',  label:'Where to park', type:'text', ph:'e.g. Back lot by the kitchen door' },
+  { key:'dock',         sec:'load',  label:'Dock or stairs?', type:'chips', opts:['Loading dock','Ground level','Ramp','Stairs'] },
+  { key:'elevator',     sec:'load',  label:'Elevator', type:'chips', opts:['Yes','Freight only','No elevator'] },
+  { key:'distance',     sec:'load',  label:'Vehicle to setup spot', type:'chips', opts:['Under 50 ft','50-150 ft','150-300 ft','300+ ft'] },
+
+  { key:'outlets',      sec:'power', label:'Where the outlets are', type:'text', ph:'e.g. Wall behind the DJ spot, 2 outlets' },
+  { key:'trips',        sec:'power', label:'Does power trip easily?', type:'chips', opts:['No','Yes, trips easily','Not sure'] },
+  { key:'ext_cord',     sec:'power', label:'Extension cord needed', type:'chips', opts:['None','25 ft','50 ft','100 ft+'] },
+
+  { key:'gaff',         sec:'gaff',  label:'Can we tape cables to the floor?', type:'chips', opts:['Yes','No','Only in certain spots'] },
+  { key:'gaff_note',    sec:'gaff',  label:'Gaff note', type:'text', ph:'Where it is OK, or what to use instead' },
+
+  { key:'db_limit',     sec:'sound', label:'Decibel limit', type:'chipsText', opts:['No limit','Not sure'], ph:'Or type it, e.g. 95 dB' },
+  { key:'end_time',     sec:'sound', label:'Music end time', type:'time' },
+  { key:'house_sound',  sec:'sound', label:'House sound system', type:'chips', opts:['Yes','No','Mics only'] },
+
+  { key:'banned',       sec:'fx',    label:'Tap everything that is NOT allowed', short:'Not allowed', type:'multi',
+    opts:['Uplighting','Cold sparks','Haze/fog','CO2','Confetti','Candles','Other'] },
+  { key:'banned_note',  sec:'fx',    label:'Effects note', type:'text', ph:'e.g. Candles OK only in glass' },
+
+  { key:'coord_name',   sec:'coord', label:'Coordinator name', type:'text', ph:'Name and phone if you have it' },
+  { key:'coord_vibe',   sec:'coord', label:'What are they like to work with?', type:'chips', opts:['Great','Easy','OK','Strict','Difficult'] },
+  { key:'coord_note',   sec:'coord', label:'Coordinator note', type:'text', ph:'Anything the next DJ should know' },
+
+  { key:'wifi_name',    sec:'wifi',  label:'Network name', type:'text' },
+  { key:'wifi_pass',    sec:'wifi',  label:'Password', type:'text', secret:true, hint:'Only signed-in team members ever see this. Never on the public site.' },
+  { key:'wifi_signal',  sec:'wifi',  label:'Wi-Fi signal', type:'chips', opts:['Good','Spotty','None'] },
+
+  { key:'cell',         sec:'cell',  label:'Cell signal', type:'chips', opts:['Good','Spotty','None'] },
+
+  { key:'setup_spot',   sec:'setup', label:'Where the DJ usually sets up', type:'long', ph:'e.g. Left of the dance floor, under the stairs' },
+
+  { key:'tip',          sec:'tip',   label:'Tip for the next guy', type:'long', ph:'The one thing you wish you knew before you walked in' }
+];
+const FIELD = Object.fromEntries(FIELDS.map(f => [f.key, f]));
+/* Tips pile up instead of replacing each other: every approved tip is kept. */
+const LIST_FIELDS = ['tip'];
+const PHOTO_KINDS = [
+  { kind:'load',    label:'Load-in path' },
+  { kind:'setup',   label:'Setup spot' },
+  { kind:'outlets', label:'Outlets' }
+];
+const PHOTO_LABEL = Object.fromEntries(PHOTO_KINDS.map(p => [p.kind, p.label]));
+
+/* ================= state ================= */
+const S = {
+  uid:'', email:'', me:'',
+  venues:{},            // venue_list docs by id (approved info)
+  reports:[],           // approvers: every report. Everyone else: their own.
+  approvers:[],         // from venue_roles/main
+  route:{ tab:'venues', view:'', id:'' },
+  q:'',
+  draft:null,
+  rv:null,              // the review in progress
+  photoCache:{},
+  unsubs:[], repUnsub:null, repMode:''
+};
+const LS_DRAFT = 'venueintel.draft';
+
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function today(){ return ymd(new Date()); }
+function parseYMD(s){ const [y,m,d]=String(s).split('-').map(Number); return new Date(y,(m||1)-1,d||1); }
+function prettyDate(s){
+  if (!s) return '';
+  return parseYMD(s).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+}
+function ago(iso){
+  if (!iso) return '';
+  const mins = Math.round((Date.now() - new Date(iso).getTime())/60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + 'm ago';
+  const h = Math.round(mins/60);
+  if (h < 24) return h + 'h ago';
+  return Math.round(h/24) + 'd ago';
+}
+function toast(msg, ms){
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove('on'), ms || 2400);
+}
+function setDot(s){ $('dot').dataset.s = s; }
+function slug(s){ return String(s||'').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g,'').trim().replace(/[\s_]+/g,'-').replace(/-+/g,'-').slice(0,40) || 'venue'; }
+function rand(n){ return Math.random().toString(36).slice(2, 2+(n||5)); }
+function time12(t){
+  if (!t || !/^\d\d:\d\d/.test(t)) return t || '';
+  let [h,m] = t.split(':').map(Number); const ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12; return h + ':' + String(m).padStart(2,'0') + ' ' + ap;
+}
+function isEmpty(v){ return v == null || (Array.isArray(v) ? v.length === 0 : String(v).trim() === ''); }
+function norm(v){
+  if (Array.isArray(v)) return v.map(x => String(x).trim().toLowerCase()).sort().join('|');
+  return String(v==null?'':v).trim().toLowerCase().replace(/\s+/g,' ');
+}
+function fmt(key, v){
+  const f = FIELD[key];
+  if (isEmpty(v)) return '';
+  if (Array.isArray(v)) return v.join(', ');
+  if (f && f.type === 'time') return time12(v);
+  return String(v);
+}
+function isApprover(){
+  const e = (S.email||'').toLowerCase();
+  return e === OWNER_EMAIL || S.approvers.includes(e);
+}
+function isOwner(){ return (S.email||'').toLowerCase() === OWNER_EMAIL; }
+
+/* The dropdown list = the starter list + every approved venue in Firestore.
+   A Firestore entry wins over a starter entry with the same id. */
+function allVenues(){
+  const m = {};
+  for (const v of SEED_VENUES) m[v.id] = { ...v, facts:{}, tips:[], photos:[] };
+  for (const [id, v] of Object.entries(S.venues)) {
+    m[id] = { ...(m[id]||{}), ...v, id, facts: v.facts||{}, tips: v.tips||[], photos: v.photos||[] };
+  }
+  return Object.values(m).filter(v => !v.hidden).sort((a,b) => String(a.name).localeCompare(String(b.name)));
+}
+function venueById(id){ return allVenues().find(v => v.id === id) || null; }
+function pendingReports(){ return S.reports.filter(r => r.status === 'pending').sort((a,b) => String(a.createdLocal).localeCompare(String(b.createdLocal))); }
+function reportVenueName(r){
+  if (r.venueId) { const v = venueById(r.venueId); return v ? v.name : (r.venueName || r.venueId); }
+  return r.newVenue ? r.newVenue.name : '(no venue)';
+}
+
+/* ================= sync ================= */
+function stopSync(){ S.unsubs.forEach(u => { try{u();}catch(e){} }); S.unsubs = []; if (S.repUnsub) { S.repUnsub(); S.repUnsub = null; } S.repMode=''; }
+function startSync(){
+  stopSync();
+  setDot('syncing');
+  S.unsubs.push(fb.onSnapshot(fb.collection(db, C.venues), snap => {
+    const m = {}; snap.forEach(d => { m[d.id] = d.data(); });
+    S.venues = m; setDot('synced'); softRender();
+  }, err => { console.error(err); setDot('error'); softRender(); }));
+  S.unsubs.push(fb.onSnapshot(fb.doc(db, C.roles, 'main'), d => {
+    const a = (d.exists() && Array.isArray(d.data().approvers)) ? d.data().approvers : [];
+    S.approvers = a.map(x => String(x).toLowerCase());
+    listenReports(); softRender();
+  }, err => { console.error(err); S.approvers = []; listenReports(); softRender(); }));
+}
+/* Approvers read every report. Everyone else may only read their own, and the
+   rules refuse a query that could return someone else's - so the query has to
+   say byUid == me. */
+function listenReports(){
+  const mode = isApprover() ? 'all' : 'mine';
+  if (S.repMode === mode && S.repUnsub) return;
+  if (S.repUnsub) { S.repUnsub(); S.repUnsub = null; }
+  S.repMode = mode;
+  const q = mode === 'all'
+    ? fb.collection(db, C.reports)
+    : fb.query(fb.collection(db, C.reports), fb.where('byUid','==',S.uid));
+  S.repUnsub = fb.onSnapshot(q, snap => {
+    const a = []; snap.forEach(d => a.push({ id:d.id, ...d.data() }));
+    a.sort((x,y) => String(y.createdLocal).localeCompare(String(x.createdLocal)));
+    S.reports = a; softRender();
+  }, err => { console.error(err); S.reports = []; softRender(); });
+}
+
+/* A snapshot arriving mid-typing must not wipe the form or the review, so
+   those two screens only get their badge refreshed. */
+function softRender(){
+  paintChrome();
+  if (S.route.tab === 'report' || S.route.view === 'review') return;
+  render();
+}
+
+/* ================= render ================= */
+function paintChrome(){
+  $('whoBtn').textContent = S.me || S.email || '-';
+  const w = $('tabWaiting');
+  const ap = isApprover();
+  w.classList.toggle('hide', !ap);
+  $('tabs').classList.toggle('three', !ap);
+  $('tabs').style.gridTemplateColumns = ap ? 'repeat(4,1fr)' : '';
+  const n = ap ? pendingReports().length : 0;
+  let pip = w.querySelector('.pip');
+  if (n > 0) {
+    if (!pip) { pip = document.createElement('span'); pip.className = 'pip'; w.appendChild(pip); }
+    pip.textContent = n; pip.style.top = '4px'; pip.style.left = '50%';
+  } else if (pip) pip.remove();
+  document.querySelectorAll('nav.tabs button').forEach(b =>
+    b.setAttribute('aria-current', b.dataset.tab === S.route.tab ? 'page' : 'false'));
+}
+function go(tab, view, id){
+  S.route = { tab, view: view || '', id: id || '' };
+  if (tab === 'report' && !view) ensureDraft();
+  render(); window.scrollTo(0,0);
+}
+function render(){
+  paintChrome();
+  const r = S.route; let h = '';
+  if (r.tab === 'venues') h = r.view === 'venue' ? viewVenue(r.id) : viewVenues();
+  else if (r.tab === 'report') h = r.view === 'sent' ? viewSent() : viewReport();
+  else if (r.tab === 'waiting') {
+    if (!isApprover()) { S.route = { tab:'venues', view:'', id:'' }; return render(); }
+    h = r.view === 'review' ? viewReview(r.id) : viewWaiting();
+  }
+  else if (r.tab === 'more') {
+    if (r.view === 'archive') h = viewArchive();
+    else if (r.view === 'raw') h = viewRaw(r.id);
+    else if (r.view === 'roles') h = viewRoles();
+    else if (r.view === 'setup') h = viewSetup();
+    else h = viewMore();
+  }
+  $('view').innerHTML = h;
+  afterRender();
+}
+function backBtn(label, tab, view, id){
+  return '<button class="back" data-act="go" data-tab="' + tab + '" data-view="' + (view||'') + '" data-id="' + esc(id||'') + '">' + esc(label) + '</button>';
+}
+
+/* ---- VENUES ---- */
+function factCount(v){ return Object.keys(v.facts||{}).length + (v.tips||[]).length; }
+function lastConfirmed(v){
+  let best = '';
+  for (const f of Object.values(v.facts||{})) if (f && f.confirmedAt > best) best = f.confirmedAt;
+  for (const t of (v.tips||[])) if (t && t.date > best) best = t.date;
+  return best;
+}
+function venueListHtml(){
+  const q = S.q.trim().toLowerCase();
+  const list = allVenues().filter(v => !q || (v.name + ' ' + (v.city||'')).toLowerCase().includes(q));
+  if (!list.length) return '<div class="empty">No venue matches "' + esc(S.q) + '".<br><br>'
+    + '<button class="btn sm" data-act="newFromSearch">Report a new venue</button></div>';
+  return list.map(v => {
+    const n = factCount(v), lc = lastConfirmed(v);
+    const sub = (v.city ? esc(v.city) + ' &middot; ' : '')
+      + (n ? n + ' thing' + (n===1?'':'s') + ' known &middot; last confirmed ' + esc(prettyDate(lc)) : 'No reports yet');
+    return '<button class="vrow" data-act="venue" data-id="' + esc(v.id) + '"><span class="nm"><b>'
+      + esc(v.name) + '</b><span>' + sub + '</span></span><span class="go"></span></button>';
+  }).join('');
+}
+function viewVenues(){
+  let h = '';
+  if (isApprover() && pendingReports().length) {
+    const n = pendingReports().length;
+    h += '<div class="banner info" style="cursor:pointer" data-act="go" data-tab="waiting"><b>' + n + ' report' + (n===1?'':'s')
+      + ' waiting for you</b>Tap to review.</div>';
+  }
+  h += '<div class="search" style="margin-top:1rem"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
+    + '<input type="text" id="vq" placeholder="Search venues" value="' + esc(S.q) + '" autocomplete="off"></div>';
+  h += '<button class="btn primary" data-act="go" data-tab="report" style="margin-bottom:1rem">+ Report on a venue</button>';
+  h += '<div id="vlist">' + venueListHtml() + '</div>';
+  return h;
+}
+function factRow(key, f){
+  const fd = FIELD[key];
+  let val;
+  if (fd && fd.secret) val = '<button class="reveal" data-act="reveal" data-v="' + esc(fmt(key, f.value)) + '">Tap to show</button>';
+  else val = esc(fmt(key, f.value));
+  return '<div class="fact"><div class="lb">' + esc(fd ? fd.label : key) + '</div><div class="val">' + val + '</div>'
+    + '<div class="when">Last confirmed ' + esc(prettyDate(f.confirmedAt)) + (f.confirmedBy ? ' &middot; ' + esc(f.confirmedBy) : '') + '</div></div>';
+}
+function viewVenue(id){
+  const v = venueById(id);
+  if (!v) return backBtn('All venues','venues') + '<div class="empty">That venue is not on the list.</div>';
+  let h = backBtn('All venues','venues');
+  h += '<h2 style="margin:.4rem 0 .1rem;font-size:1.35rem;letter-spacing:-.01em">' + esc(v.name) + '</h2>';
+  h += '<div class="tiny" style="margin-bottom:.8rem">' + esc(v.city||'') + '</div>';
+  const waiting = isApprover() ? pendingReports().filter(r => r.venueId === id).length : 0;
+  if (waiting) h += '<div class="banner info" style="cursor:pointer" data-act="go" data-tab="waiting"><b>' + waiting + ' report' + (waiting===1?'':'s') + ' waiting</b>Not on this page until you approve.</div>';
+  const facts = v.facts || {};
+  const any = Object.keys(facts).length || (v.tips||[]).length || (v.photos||[]).length;
+  if (!any) h += '<div class="banner info"><b>Nothing approved yet</b>Be the first: tap below after your next gig here.</div>';
+  for (const sec of SECTIONS) {
+    if (sec.id === 'tip') continue;
+    const rows = FIELDS.filter(f => f.sec === sec.id && facts[f.key] && !isEmpty(facts[f.key].value));
+    if (!rows.length) continue;
+    h += '<h2 class="sec cat">' + esc(sec.title) + '</h2><div class="card" style="padding:.2rem 1rem">'
+      + rows.map(f => factRow(f.key, facts[f.key])).join('') + '</div>';
+  }
+  const tips = (v.tips||[]).slice().sort((a,b) => String(b.date).localeCompare(String(a.date)));
+  if (tips.length) {
+    h += '<h2 class="sec cat">Tips from the team</h2><div class="card" style="padding:.2rem 1rem">'
+      + tips.map(t => '<div class="fact"><div class="val">' + esc(t.text) + '</div><div class="when">'
+        + esc(t.by||'') + ' &middot; ' + esc(prettyDate(t.date)) + '</div></div>').join('') + '</div>';
+  }
+  const photos = v.photos || [];
+  if (photos.length) {
+    h += '<h2 class="sec cat">Photos</h2><div class="photos">'
+      + photos.map(p => '<figure><img data-photo="' + esc(p.id) + '" alt="' + esc(PHOTO_LABEL[p.kind]||'Photo') + '">'
+        + '<figcaption>' + esc(PHOTO_LABEL[p.kind]||'Photo') + ' &middot; ' + esc(prettyDate(p.date)) + '</figcaption></figure>').join('')
+      + '</div>';
+  }
+  h += '<button class="btn primary" style="margin-top:1.3rem" data-act="reportFor" data-id="' + esc(v.id) + '">+ Report on this venue</button>';
+  return h;
+}
+
+/* ---- REPORT FORM ---- */
+function blankDraft(){
+  return { venueId:'', newName:'', newCity:'', djName: S.me || '', eventDate: today(), answers:{}, photos:{} };
+}
+function ensureDraft(){
+  if (S.draft) return;
+  try { const d = JSON.parse(localStorage.getItem(LS_DRAFT) || 'null'); if (d && d.answers) { S.draft = d; return; } } catch(e){}
+  S.draft = blankDraft();
+}
+function saveDraft(){
+  try { localStorage.setItem(LS_DRAFT, JSON.stringify(S.draft)); }
+  catch(e){ /* photos can overflow storage; keep the words at least */
+    try { localStorage.setItem(LS_DRAFT, JSON.stringify({ ...S.draft, photos:{} })); } catch(e2){} }
+}
+/* One input for one field. `scope` is "a" for the report form and "e" for an
+   approver's Edit box, so the same code draws both. */
+function fieldInput(f, value, scope){
+  const k = esc(f.key), sc = scope;
+  if (f.type === 'chips' || f.type === 'chipsText') {
+    const isOpt = f.opts.includes(value);
+    let h = '<div class="chips wrap" data-chipset="' + k + '">' + f.opts.map(o =>
+      '<button type="button" class="chip big" data-act="chip" data-sc="' + sc + '" data-k="' + k + '" data-v="' + esc(o) + '" aria-pressed="' + (value === o) + '">' + esc(o) + '</button>').join('') + '</div>';
+    if (f.type === 'chipsText') h += '<input type="text" data-in="' + sc + '" data-k="' + k + '" placeholder="' + esc(f.ph||'') + '" value="' + esc(isOpt ? '' : (value||'')) + '">';
+    return h;
+  }
+  if (f.type === 'multi') {
+    const arr = Array.isArray(value) ? value : [];
+    return '<div class="chips wrap">' + f.opts.map(o =>
+      '<button type="button" class="chip big" data-act="multi" data-sc="' + sc + '" data-k="' + k + '" data-v="' + esc(o) + '" aria-pressed="' + arr.includes(o) + '">' + esc(o) + '</button>').join('') + '</div>';
+  }
+  if (f.type === 'time') return '<input type="time" data-in="' + sc + '" data-k="' + k + '" value="' + esc(value||'') + '">';
+  if (f.type === 'long') return '<textarea class="plain" data-in="' + sc + '" data-k="' + k + '" placeholder="' + esc(f.ph||'') + '">' + esc(value||'') + '</textarea>';
+  return '<input type="text" data-in="' + sc + '" data-k="' + k + '" placeholder="' + esc(f.ph||'') + '" value="' + esc(value||'') + '" autocomplete="off"' + (f.secret ? ' autocapitalize="none" autocorrect="off" spellcheck="false"' : '') + '>';
+}
+function viewReport(){
+  ensureDraft();
+  const d = S.draft;
+  let h = '<h2 class="sec">Venue report</h2>';
+  h += '<p class="muted" style="margin-top:-.2rem">About 2 minutes. Tap answers, skip anything you do not know. '
+    + 'Corey checks it before it goes on the venue page.</p>';
+  h += '<div class="secblk"><h3>The gig</h3>';
+  h += '<label class="fl" for="fVenue">Venue</label><select id="fVenue"><option value="">Pick the venue</option>'
+    + allVenues().map(v => '<option value="' + esc(v.id) + '"' + (d.venueId === v.id ? ' selected' : '') + '>' + esc(v.name) + (v.city ? ' (' + esc(v.city) + ')' : '') + '</option>').join('')
+    + '<option value="__new"' + (d.venueId === '__new' ? ' selected' : '') + '>+ Add a new venue</option></select>';
+  h += '<div id="newVenueBox" class="' + (d.venueId === '__new' ? '' : 'hide') + '">'
+    + '<label class="fl" for="fNewName">New venue name</label><input type="text" id="fNewName" value="' + esc(d.newName) + '" placeholder="e.g. The Treasury Ballroom">'
+    + '<label class="fl" for="fNewCity">City</label><input type="text" id="fNewCity" value="' + esc(d.newCity) + '" placeholder="e.g. St. Augustine">'
+    + '<p class="tiny" style="margin-top:.4rem">New venues wait for Corey\'s OK, same as any report.</p></div>';
+  h += '<label class="fl">DJ name</label><div class="chips wrap">' + DJ_NAMES.map(n =>
+    '<button type="button" class="chip" data-act="dj" data-v="' + esc(n) + '" aria-pressed="' + (d.djName === n) + '">' + esc(n) + '</button>').join('') + '</div>';
+  h += '<label class="fl" for="fDate">Event date</label><input type="date" id="fDate" value="' + esc(d.eventDate) + '">';
+  h += '</div>';
+
+  for (const sec of SECTIONS) {
+    const fs = FIELDS.filter(f => f.sec === sec.id);
+    h += '<div class="secblk"><h3>' + esc(sec.title) + '</h3>';
+    for (const f of fs) {
+      h += '<div class="q"><label class="fl">' + esc(f.label) + '</label>'
+        + (f.hint ? '<div class="hint">' + esc(f.hint) + '</div>' : '')
+        + fieldInput(f, d.answers[f.key], 'a') + '</div>';
+    }
+    h += '</div>';
+  }
+  h += '<div class="secblk"><h3>Photos (optional)</h3><p class="tiny" style="margin:.3rem 0 .2rem">One of each helps the next DJ more than a paragraph.</p>'
+    + PHOTO_KINDS.map(p => {
+      const has = d.photos && d.photos[p.kind];
+      return '<div class="phslot">' + (has ? '<img class="thumb" src="' + has + '" alt="">' : '<span class="thumb"></span>')
+        + '<span class="grow">' + esc(p.label) + '</span>'
+        + '<label class="btn sm" style="width:auto">' + (has ? 'Change' : 'Add photo')
+        + '<input type="file" accept="image/*" data-photo-kind="' + p.kind + '"></label>'
+        + (has ? '<button class="btn sm ghost" data-act="rmPhoto" data-k="' + p.kind + '">Remove</button>' : '') + '</div>';
+    }).join('') + '</div>';
+  h += '<div class="err" id="fErr"></div>';
+  h += '<button class="btn primary" id="fSubmit" data-act="submit" style="margin-top:.3rem">Send to Corey</button>';
+  h += '<button class="btn ghost sm" data-act="clearDraft" style="width:100%;margin-top:.5rem;border:0;color:var(--neutral)">Start over</button>';
+  return h;
+}
+function viewSent(){
+  return '<div class="alldone" style="margin-top:1.5rem"><div class="big">Sent. Thank you!</div>'
+    + 'Corey will look it over. Nothing changes on the venue page until he approves it.</div>'
+    + '<button class="btn primary" data-act="go" data-tab="venues">Back to venues</button>'
+    + '<button class="btn" style="margin-top:.5rem" data-act="newReport">Report on another venue</button>';
+}
+function compress(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const max = 1000; let w = img.naturalWidth, h = img.naturalHeight;
+      const s = Math.min(1, max / Math.max(w, h)); w = Math.round(w*s); h = Math.round(h*s);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
+      /* Photos are saved inside the database (no separate file storage to set
+         up). A database entry tops out at 1 MB, so squeeze until it fits. */
+      let q = .72, out = c.toDataURL('image/jpeg', q);
+      while (out.length > 650000 && q > .3) { q -= .1; out = c.toDataURL('image/jpeg', q); }
+      res(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('That photo could not be read. Try a screenshot of it instead.')); };
+    img.src = url;
+  });
+}
+async function submitReport(){
+  const d = S.draft, err = $('fErr');
+  err.textContent = '';
+  if (!d.venueId) { err.textContent = 'Pick the venue first (top of the form).'; window.scrollTo(0,0); return; }
+  if (d.venueId === '__new' && !d.newName.trim()) { err.textContent = 'Type the new venue\'s name.'; window.scrollTo(0,0); return; }
+  if (!d.djName) { err.textContent = 'Tap your name.'; window.scrollTo(0,0); return; }
+  if (!d.eventDate) { err.textContent = 'Pick the event date.'; window.scrollTo(0,0); return; }
+  const answers = {};
+  for (const [k, v] of Object.entries(d.answers)) if (FIELD[k] && !isEmpty(v)) answers[k] = Array.isArray(v) ? v : String(v).trim();
+  const photoKinds = Object.keys(d.photos||{}).filter(k => d.photos[k]);
+  if (!Object.keys(answers).length && !photoKinds.length) { err.textContent = 'Answer at least one question.'; return; }
+
+  const btn = $('fSubmit'); btn.disabled = true; btn.textContent = 'Sending...';
+  const isNew = d.venueId === '__new';
+  const v = isNew ? null : venueById(d.venueId);
+  const rref = fb.doc(fb.collection(db, C.reports));
+  const writes = [], photos = [];
+  for (const kind of photoKinds) {
+    const pref = fb.doc(fb.collection(db, C.photos));
+    photos.push({ id: pref.id, kind });
+    writes.push(fb.setDoc(pref, { reportId: rref.id, kind, data: d.photos[kind], byUid: S.uid, at: fb.serverTimestamp() }));
+  }
+  writes.push(fb.setDoc(rref, {
+    status: 'pending',
+    venueId: isNew ? null : d.venueId,
+    venueName: isNew ? d.newName.trim() : (v ? v.name : ''),
+    newVenue: isNew ? { name: d.newName.trim(), city: d.newCity.trim() } : null,
+    djName: d.djName, eventDate: d.eventDate,
+    answers, photos,
+    byUid: S.uid, byEmail: S.email,
+    createdAt: fb.serverTimestamp(), createdLocal: new Date().toISOString()
+  }));
+  const kept = S.draft;
+  const all = Promise.all(writes);
+  /* With bad signal at a venue the save waits in the phone and goes out when
+     signal comes back, so after a few seconds we let the DJ move on. If the
+     database flat-out refuses it, the draft comes back. */
+  const outcome = await Promise.race([
+    all.then(() => 'ok', e => e),
+    new Promise(r => setTimeout(() => r('slow'), 7000))
+  ]);
+  if (outcome instanceof Error || (outcome && outcome.code)) {
+    btn.disabled = false; btn.textContent = 'Send to Corey';
+    err.textContent = 'Did not send: ' + (outcome.code === 'permission-denied'
+      ? 'the database said no. Corey may need to finish the one-time setup (More > Setup).' : (outcome.message || outcome.code));
+    return;
+  }
+  S.draft = null; localStorage.removeItem(LS_DRAFT);
+  if (outcome === 'slow') {
+    toast('Saved on your phone. It sends when you have signal.', 3500);
+    all.catch(e => { S.draft = kept; saveDraft(); toast('That report did not send. It is back in the Report tab.', 5000); });
+  }
+  go('report', 'sent');
+}
+
+/* ---- WAITING (approvers) ---- */
+function reviewItems(r){
+  const v = r.venueId ? venueById(r.venueId) : null;
+  const facts = (v && v.facts) || {};
+  const items = [];
+  for (const f of FIELDS) {
+    const rep = r.answers ? r.answers[f.key] : undefined;
+    if (isEmpty(rep)) continue;
+    if (LIST_FIELDS.includes(f.key)) { items.push({ key:f.key, label:f.label, rep, cur:'', status:'new' }); continue; }
+    const cur = facts[f.key] ? facts[f.key].value : '';
+    const status = isEmpty(cur) ? 'new' : (norm(cur) === norm(rep) ? 'same' : 'conflict');
+    items.push({ key:f.key, label:f.short || f.label, rep, cur, curAt: facts[f.key] ? facts[f.key].confirmedAt : '', status });
+  }
+  for (const p of (r.photos||[])) items.push({ key:'photo:' + p.id, label:'Photo: ' + (PHOTO_LABEL[p.kind]||p.kind), photo:p, status:'new' });
+  return items;
+}
+function viewWaiting(){
+  const list = pendingReports();
+  let h = '<h2 class="sec">Waiting for Corey</h2>';
+  if (!list.length) return h + '<div class="alldone"><div class="big">All caught up</div>No reports waiting.</div>'
+    + '<button class="btn" data-act="go" data-tab="more" data-view="archive">See every report ever sent</button>';
+  h += '<p class="muted" style="margin-top:-.2rem">Oldest first. Nothing here is on a venue page until you approve it.</p>';
+  for (const r of list) {
+    const items = reviewItems(r);
+    const c = s => items.filter(i => i.status === s).length;
+    h += '<div class="ev" data-act="review" data-id="' + esc(r.id) + '"><div class="when">' + esc(r.djName||'?') + ' &middot; gig ' + esc(prettyDate(r.eventDate)) + ' &middot; sent ' + esc(ago(r.createdLocal)) + '</div>'
+      + '<div class="who">' + esc(reportVenueName(r)) + (r.newVenue && !r.venueId ? ' <span class="pill pending">new venue</span>' : '') + '</div>'
+      + '<div class="meta">'
+      + (c('conflict') ? '<span class="pill repair">' + c('conflict') + ' conflict</span>' : '')
+      + (c('new') ? '<span class="pill in">' + c('new') + ' new</span>' : '')
+      + (c('same') ? '<span class="pill retired">' + c('same') + ' same</span>' : '')
+      + '</div><span class="arrow"></span></div>';
+  }
+  return h;
+}
+function startReview(id){
+  const r = S.reports.find(x => x.id === id);
+  if (!r) return;
+  S.rv = { id, dec:{}, edits:{}, venueMode: r.venueId ? 'known' : 'new',
+           matchId:'', newName: r.newVenue ? r.newVenue.name : '', newCity: r.newVenue ? r.newVenue.city : '' };
+}
+function cmpHtml(it){
+  const rv = S.rv, d = rv.dec[it.key] || '';
+  let h = '<div class="cmp ' + it.status + '"><div class="lb">' + esc(it.label) + '</div>';
+  if (it.photo) {
+    h += '<img class="bigimg" data-photo="' + esc(it.photo.id) + '" alt="">';
+    h += '<div class="dec" style="grid-template-columns:1fr 1fr">'
+      + '<button data-act="dec" data-k="' + esc(it.key) + '" data-d="approve" data-on="' + (d==='approve'?1:0) + '">Approve</button>'
+      + '<button data-act="dec" data-k="' + esc(it.key) + '" data-d="skip" data-on="' + (d==='skip'?1:0) + '">Skip</button></div></div>';
+    return h;
+  }
+  const list = LIST_FIELDS.includes(it.key);
+  h += '<div class="cols"><div class="col' + (isEmpty(it.cur) ? ' none' : '') + '"><small>Venue page now</small>'
+    + (list ? 'Added to the tips list' : (isEmpty(it.cur) ? 'Nothing yet' : esc(fmt(it.key, it.cur))
+      + (it.curAt ? '<small style="margin-top:.25rem;text-transform:none;letter-spacing:0">confirmed ' + esc(prettyDate(it.curAt)) + '</small>' : '')))
+    + '</div><div class="col"><small>This report</small>' + esc(fmt(it.key, it.rep)) + '</div></div>';
+  h += '<div class="dec">'
+    + ['approve','edit','skip'].map(x => '<button data-act="dec" data-k="' + esc(it.key) + '" data-d="' + x + '" data-on="' + (d===x?1:0) + '">'
+      + (x==='approve' ? (it.status==='same' ? 'Confirm' : 'Approve') : x==='edit' ? 'Edit' : 'Skip') + '</button>').join('') + '</div>';
+  if (d === 'edit') {
+    const val = it.key in rv.edits ? rv.edits[it.key] : it.rep;
+    h += '<div class="edbox"><div class="tiny" style="margin-bottom:.3rem">What the venue page should say:</div>' + fieldInput(FIELD[it.key], val, 'e') + '</div>';
+  }
+  return h + '</div>';
+}
+function viewReview(id){
+  const r = S.reports.find(x => x.id === id);
+  if (!r) return backBtn('Waiting','waiting') + '<div class="empty">That report is gone or already done.</div>';
+  if (!S.rv || S.rv.id !== id) startReview(id);
+  const rv = S.rv, items = reviewItems(r);
+  let h = backBtn('Waiting','waiting');
+  h += '<div class="card" style="margin-top:.4rem"><div class="tiny">' + esc(r.djName) + ' &middot; gig ' + esc(prettyDate(r.eventDate)) + ' &middot; sent ' + esc(ago(r.createdLocal)) + '</div>'
+    + '<div style="font-size:1.15rem;font-weight:650;margin-top:.15rem">' + esc(reportVenueName(r)) + '</div></div>';
+  if (!r.venueId) {
+    h += '<div class="card" style="border-left:4px solid var(--amber)"><b>New venue</b>'
+      + '<p class="muted" style="margin:.3rem 0 .5rem">' + esc(r.djName) + ' added a venue that is not on the list.</p>'
+      + '<div class="chips wrap">'
+      + [['new','Add it to the list'],['match','It is already on the list'],['skip','Do not add']].map(([m,l]) =>
+        '<button class="chip big" data-act="vmode" data-v="' + m + '" aria-pressed="' + (rv.venueMode===m) + '">' + l + '</button>').join('') + '</div>';
+    if (rv.venueMode === 'new') h += '<label class="fl">Name</label><input type="text" data-rv="newName" value="' + esc(rv.newName) + '">'
+      + '<label class="fl">City</label><input type="text" data-rv="newCity" value="' + esc(rv.newCity) + '">';
+    if (rv.venueMode === 'match') h += '<label class="fl">Which venue is it?</label><select data-rv="matchId"><option value="">Pick one</option>'
+      + allVenues().map(v => '<option value="' + esc(v.id) + '"' + (rv.matchId===v.id?' selected':'') + '>' + esc(v.name) + '</option>').join('') + '</select>';
+    if (rv.venueMode === 'skip') h += '<p class="tiny" style="margin-top:.5rem">Saving will skip everything in this report. It stays in the raw reports.</p>';
+    h += '</div>';
+  }
+  h += '<div class="row2" style="margin:.4rem 0"><button class="btn sm" style="width:100%" data-act="bulk" data-d="approve">Approve all New &amp; Same</button>'
+    + '<button class="btn sm" style="width:100%" data-act="bulk" data-d="skip">Skip everything left</button></div>';
+  const groups = [['conflict','Conflict','Report says something different'],['new','New','Venue page has nothing yet'],['same','Same','Matches. Confirming updates the date']];
+  for (const [s, title, sub] of groups) {
+    const g = items.filter(i => i.status === s);
+    if (!g.length) continue;
+    h += '<div class="grp ' + s + '"><b>' + title + '</b><span class="n">' + g.length + ' &middot; ' + sub + '</span></div>';
+    h += g.map(cmpHtml).join('');
+  }
+  const decided = items.filter(i => S.rv.dec[i.key]).length;
+  h += '<div class="sticky-act"><div class="tiny" style="text-align:center;margin-bottom:.4rem">' + decided + ' of ' + items.length + ' decided'
+    + (decided < items.length ? ' &middot; anything left gets skipped' : '') + '</div>'
+    + '<button class="btn primary" data-act="saveReview" id="rvSave">Save decisions</button></div>';
+  return h;
+}
+async function saveReview(){
+  const r = S.reports.find(x => x.id === S.rv.id); if (!r) return;
+  const rv = S.rv, items = reviewItems(r);
+  const undecided = items.filter(i => !rv.dec[i.key]).length;
+  if (undecided && !confirm(undecided + ' item' + (undecided===1?' is':'s are') + ' not decided. Skip ' + (undecided===1?'it':'them') + ' and save?')) return;
+  let vid = r.venueId, newVenue = null;
+  if (!vid) {
+    if (rv.venueMode === 'match') { if (!rv.matchId) { toast('Pick which venue it is'); return; } vid = rv.matchId; }
+    else if (rv.venueMode === 'new') {
+      if (!rv.newName.trim()) { toast('The new venue needs a name'); return; }
+      vid = slug(rv.newName) + '-' + rand(4); newVenue = { name: rv.newName.trim(), city: rv.newCity.trim() };
+    }
+  }
+  const decisions = {};
+  for (const it of items) decisions[it.key] = (vid ? rv.dec[it.key] : 'skip') || 'skip';
+  const facts = {}, tips = [], photos = [];
+  const when = r.eventDate || today();
+  if (vid) {
+    const v = venueById(vid) || { facts:{} };
+    for (const it of items) {
+      const dsc = decisions[it.key];
+      if (dsc === 'skip') continue;
+      if (it.photo) { photos.push({ id: it.photo.id, kind: it.photo.kind, by: r.djName, date: when, reportId: r.id }); continue; }
+      const val = dsc === 'edit' && (it.key in rv.edits) ? rv.edits[it.key] : it.rep;
+      if (LIST_FIELDS.includes(it.key)) { if (!isEmpty(val)) tips.push({ text: String(val), by: r.djName, date: when, reportId: r.id }); continue; }
+      if (isEmpty(val)) continue;
+      const old = (v.facts||{})[it.key];
+      /* A "Same" confirm moves the date forward, never back: approving an old
+         report late must not make a fresher fact look stale. */
+      const confirmedAt = (it.status === 'same' && old && old.confirmedAt > when) ? old.confirmedAt : when;
+      facts[it.key] = { value: val, confirmedAt, confirmedBy: (it.status === 'same' && old && old.confirmedAt > when) ? old.confirmedBy : r.djName,
+                        approvedBy: S.me || S.email, approvedAt: today(), reportId: r.id };
+    }
+  }
+  $('rvSave').disabled = true; $('rvSave').textContent = 'Saving...';
+  try {
+    const b = fb.writeBatch(db);
+    if (vid && (Object.keys(facts).length || tips.length || photos.length || newVenue)) {
+      const base = venueById(vid);
+      const payload = { facts, updatedAt: fb.serverTimestamp(), name: newVenue ? newVenue.name : (base ? base.name : vid), city: newVenue ? newVenue.city : (base ? base.city||'' : '') };
+      if (tips.length) payload.tips = fb.arrayUnion(...tips);
+      if (photos.length) payload.photos = fb.arrayUnion(...photos);
+      if (newVenue) { payload.createdAt = fb.serverTimestamp(); payload.addedFromReport = r.id; }
+      b.set(fb.doc(db, C.venues, vid), payload, { merge: true });
+    }
+    b.update(fb.doc(db, C.reports, r.id), {
+      status: 'done',
+      review: { decisions, edits: rv.edits, venueId: vid || null, venueMode: rv.venueMode,
+                by: S.me || S.email, byEmail: S.email, at: fb.serverTimestamp(), atLocal: new Date().toISOString() }
+    });
+    await b.commit();
+    const n = Object.keys(facts).length + tips.length + photos.length;
+    toast(n ? n + ' thing' + (n===1?'':'s') + ' added to the venue page' : 'Saved. Nothing added.');
+    S.rv = null; go('waiting');
+  } catch (e) {
+    console.error(e);
+    $('rvSave').disabled = false; $('rvSave').textContent = 'Save decisions';
+    toast('Could not save: ' + (e.code || e.message), 4500);
+  }
+}
+
+/* ---- MORE ---- */
+function viewMore(){
+  let h = '<h2 class="sec">More</h2>';
+  const mine = S.reports.filter(r => r.byUid === S.uid);
+  h += '<h2 class="sec cat">Your reports</h2>';
+  h += mine.length ? mine.slice(0,15).map(r =>
+      '<div class="vrow" style="cursor:default"><span class="nm"><b>' + esc(reportVenueName(r)) + '</b><span>gig ' + esc(prettyDate(r.eventDate)) + ' &middot; sent ' + esc(ago(r.createdLocal)) + '</span></span>'
+      + '<span class="pill ' + (r.status === 'pending' ? 'pending">waiting' : 'done">reviewed') + '</span></div>').join('')
+    : '<p class="muted">None yet.</p>';
+  if (isApprover()) {
+    h += '<h2 class="sec cat">Approver tools</h2>';
+    h += '<button class="navrow" data-act="go" data-tab="more" data-view="archive"><span class="grow">Every report, as sent</span><span class="go"></span></button>';
+    h += '<button class="navrow" data-act="go" data-tab="more" data-view="roles"><span class="grow">Who can approve</span><span class="go"></span></button>';
+    h += '<button class="navrow" data-act="go" data-tab="more" data-view="setup"><span class="grow">One-time setup</span><span class="go"></span></button>';
+  }
+  h += '<button class="btn" style="margin-top:1.4rem" data-act="signout">Sign out</button>';
+  h += '<p class="tiny" style="text-align:center;margin-top:1rem">Signed in as ' + esc(S.email) + (isApprover() ? ' &middot; approver' : '') + '<br>Venue Intel build ' + BUILD + '</p>';
+  return h;
+}
+function viewArchive(){
+  let h = backBtn('More','more') + '<h2 class="sec" style="margin-top:.4rem">Every report, as sent</h2>';
+  h += '<p class="muted" style="margin-top:-.2rem">Raw reports are kept forever, exactly as the DJ sent them, even after you approve or skip them.</p>';
+  if (!S.reports.length) return h + '<div class="empty">No reports yet.</div>';
+  return h + S.reports.map(r =>
+    '<button class="vrow" data-act="go" data-tab="more" data-view="raw" data-id="' + esc(r.id) + '"><span class="nm"><b>' + esc(reportVenueName(r)) + '</b><span>'
+    + esc(r.djName) + ' &middot; gig ' + esc(prettyDate(r.eventDate)) + ' &middot; sent ' + esc(ago(r.createdLocal)) + '</span></span>'
+    + '<span class="pill ' + (r.status === 'pending' ? 'pending">waiting' : 'done">reviewed') + '</span></button>').join('');
+}
+function viewRaw(id){
+  const r = S.reports.find(x => x.id === id);
+  let h = backBtn('Every report','more','archive');
+  if (!r) return h + '<div class="empty">Not found.</div>';
+  h += '<div class="card" style="margin-top:.4rem"><div style="font-size:1.1rem;font-weight:650">' + esc(reportVenueName(r)) + '</div>'
+    + '<div class="tiny">' + esc(r.djName) + ' &middot; gig ' + esc(prettyDate(r.eventDate)) + ' &middot; sent ' + esc(r.createdLocal ? new Date(r.createdLocal).toLocaleString() : '') + '</div>'
+    + (r.newVenue ? '<div class="tiny">Reported as a new venue: ' + esc(r.newVenue.name) + (r.newVenue.city ? ', ' + esc(r.newVenue.city) : '') + '</div>' : '')
+    + '</div>';
+  const dec = (r.review && r.review.decisions) || {};
+  const edits = (r.review && r.review.edits) || {};
+  const label = { approve:'approved', edit:'edited', skip:'skipped' };
+  h += '<div class="card" style="padding:.2rem 1rem">';
+  for (const f of FIELDS) {
+    const v = r.answers ? r.answers[f.key] : undefined;
+    if (isEmpty(v)) continue;
+    h += '<div class="fact"><div class="lb">' + esc(f.label) + '</div><div class="val">' + esc(fmt(f.key, v)) + '</div>'
+      + (dec[f.key] ? '<div class="when">' + label[dec[f.key]] + (dec[f.key]==='edit' && f.key in edits ? ' to: ' + esc(fmt(f.key, edits[f.key])) : '') + '</div>' : '') + '</div>';
+  }
+  h += '</div>';
+  if ((r.photos||[]).length) h += '<div class="photos">' + r.photos.map(p => '<figure><img data-photo="' + esc(p.id) + '" alt=""><figcaption>'
+    + esc(PHOTO_LABEL[p.kind]||'') + (dec['photo:' + p.id] ? ' &middot; ' + label[dec['photo:' + p.id]] : '') + '</figcaption></figure>').join('') + '</div>';
+  if (r.review) h += '<p class="tiny" style="margin-top:.8rem">Reviewed by ' + esc(r.review.by) + ' ' + esc(r.review.atLocal ? new Date(r.review.atLocal).toLocaleString() : '') + '</p>';
+  else h += '<button class="btn primary" style="margin-top:.8rem" data-act="review" data-id="' + esc(r.id) + '">Review it now</button>';
+  return h;
+}
+function viewRoles(){
+  let h = backBtn('More','more') + '<h2 class="sec" style="margin-top:.4rem">Who can approve</h2>';
+  h += '<p class="muted" style="margin-top:-.2rem">Approvers see the Waiting tab, approve reports, and see every raw report. '
+    + (isOwner() ? 'Only you can change this list.' : 'Only Corey can change this list.') + '</p>';
+  h += '<div class="card" style="padding:.2rem 1rem"><div class="fact"><div class="val"><b>Corey</b></div><div class="when">Owner. Always an approver.</div></div>';
+  for (const e of S.approvers.filter(e => e !== OWNER_EMAIL)) {
+    const n = nameForLogin(e);
+    h += '<div class="fact" style="display:flex;align-items:center;gap:.5rem"><div style="flex:1"><div class="val"><b>' + esc(n || e) + '</b></div><div class="when">' + esc(e) + '</div></div>'
+      + (isOwner() ? '<button class="btn sm danger" data-act="rmApprover" data-v="' + esc(e) + '">Remove</button>' : '') + '</div>';
+  }
+  h += '</div>';
+  if (isOwner()) {
+    const cands = PEOPLE.filter(p => p.email && p.email.toLowerCase() !== OWNER_EMAIL && !S.approvers.includes(p.email.toLowerCase()));
+    h += '<label class="fl">Make someone an approver</label><div class="chips wrap">'
+      + cands.map(p => '<button class="chip big" data-act="addApprover" data-v="' + esc(p.email.toLowerCase()) + '">+ ' + esc(p.name) + '</button>').join('') + '</div>';
+    h += '<label class="fl" for="apEmail">Or by email</label><input type="email" id="apEmail" placeholder="name@coscelebrations.com">'
+      + '<button class="btn sm" style="width:100%;margin-top:.5rem" data-act="addApproverEmail">Add</button>';
+    h += '<p class="tiny" style="margin-top:.7rem">They need a Green Room login. Takes effect right away, no rebuild.</p>';
+  }
+  return h;
+}
+async function saveApprovers(list){
+  try {
+    await fb.setDoc(fb.doc(db, C.roles, 'main'), { approvers: list, updatedAt: fb.serverTimestamp(), updatedBy: S.email });
+    toast('Saved');
+  } catch (e) { toast('Could not save: ' + (e.code || e.message), 4000); }
+}
+
+/* The Venue Intel block ONLY, to be ADDED to the shared ruleset - never pasted
+   over it. Same reasoning as the Gear Room's Setup screen: one Firebase
+   project, one ruleset, four apps. A block pasted in the wrong place is a
+   syntax error Firebase refuses to publish; "replace everything" would take
+   the other apps offline. */
+const RULES = `    // ---- Venue Intel - added 2026-12-10 ----------------------------------
+    function viOwner() {
+      return request.auth != null && request.auth.token.email == '${OWNER_EMAIL}';
+    }
+    function viApprover() {
+      return viOwner() || (request.auth != null
+        && exists(/databases/$(database)/documents/venue_roles/main)
+        && request.auth.token.email in get(/databases/$(database)/documents/venue_roles/main).data.approvers);
+    }
+    // Approved venue info: the whole team reads it, only approvers change it.
+    match /venue_list/{id} {
+      allow read:  if request.auth != null;
+      allow write: if viApprover();
+    }
+    // Raw reports: anyone signed in can send one. Only approvers (and the DJ
+    // who sent it) can read it. Approvers can mark it reviewed but can never
+    // change what the DJ said. Nobody can delete one.
+    match /venue_reports/{id} {
+      allow read:   if viApprover() || (request.auth != null && resource.data.byUid == request.auth.uid);
+      allow create: if request.auth != null && request.resource.data.byUid == request.auth.uid
+                    && request.resource.data.status == 'pending';
+      allow update: if viApprover() && request.resource.data.answers == resource.data.answers
+                    && request.resource.data.byUid == resource.data.byUid;
+      allow delete: if false;
+    }
+    match /venue_photos/{id} {
+      allow read:   if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.byUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+    // Who is an approver. Only Corey can change it.
+    match /venue_roles/{id} {
+      allow read:  if request.auth != null;
+      allow write: if viOwner();
+    }`;
+function viewSetup(){
+  let h = backBtn('More','more') + '<h2 class="sec" style="margin-top:.4rem">One-time setup</h2>';
+  h += '<div class="card"><b style="font-size:.95rem">Turn on Venue Intel in Firebase</b>'
+    + '<p class="muted"><b>These lines get ADDED. Never replace what is already there.</b> '
+    + 'The same Firebase project runs The Green Room, The Front Desk and the Gear Room.</p>'
+    + '<p class="muted">Firebase console &rarr; project <b>cos-tracker-35556</b> &rarr; Firestore Database &rarr; '
+    + '<b>Rules</b>. Scroll to the bottom, click just before the last two <code>}</code> lines, paste, then Publish.</p>'
+    + '<textarea readonly id="rulesBox" style="min-height:220px">' + esc(RULES) + '</textarea>'
+    + '<button class="btn sm" style="width:100%;margin-top:.5rem" data-act="copyRules">Copy the Venue Intel lines</button>'
+    + '<p class="tiny" style="margin-top:.6rem">Put in the wrong spot, Firebase shows a syntax error and refuses to publish. Nothing breaks. '
+    + 'Afterwards, add the same lines to <code>~/firestore-rules.txt</code> so the master copy stays complete.</p></div>';
+  return h;
+}
+
+/* ================= after render: photos, inputs ================= */
+async function loadPhoto(img){
+  const id = img.dataset.photo;
+  if (S.photoCache[id]) { img.src = S.photoCache[id]; return; }
+  try {
+    const d = await fb.getDoc(fb.doc(db, C.photos, id));
+    if (d.exists()) { S.photoCache[id] = d.data().data; img.src = S.photoCache[id]; }
+  } catch (e) { console.error(e); }
+}
+function afterRender(){
+  document.querySelectorAll('img[data-photo]').forEach(loadPhoto);
+  const vq = $('vq');
+  if (vq) vq.oninput = () => { S.q = vq.value; $('vlist').innerHTML = venueListHtml(); };
+  const fv = $('fVenue');
+  if (fv) fv.onchange = () => { S.draft.venueId = fv.value; $('newVenueBox').classList.toggle('hide', fv.value !== '__new'); saveDraft(); };
+  const nn = $('fNewName'); if (nn) nn.oninput = () => { S.draft.newName = nn.value; saveDraft(); };
+  const nc = $('fNewCity'); if (nc) nc.oninput = () => { S.draft.newCity = nc.value; saveDraft(); };
+  const fd = $('fDate'); if (fd) fd.onchange = () => { S.draft.eventDate = fd.value; saveDraft(); };
+  document.querySelectorAll('input[data-photo-kind]').forEach(inp => inp.onchange = async () => {
+    const file = inp.files && inp.files[0]; if (!file) return;
+    toast('Shrinking photo...');
+    try { S.draft.photos[inp.dataset.photoKind] = await compress(file); saveDraft(); render(); }
+    catch (e) { toast(e.message, 4000); }
+  });
+}
+
+/* Typing: report answers (scope a), approver edits (scope e), review fields. */
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.in) {
+    const k = t.dataset.k, f = FIELD[k];
+    if (t.dataset.in === 'a') { S.draft.answers[k] = t.value; saveDraft(); }
+    else if (S.rv) S.rv.edits[k] = t.value;
+    if (f && f.type === 'chipsText' && t.value) {
+      const set = t.parentElement.querySelector('[data-chipset="' + k + '"]');
+      if (set) set.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed','false'));
+    }
+  }
+  if (t.dataset && t.dataset.rv && S.rv) S.rv[t.dataset.rv] = t.value;
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.rv && S.rv) S.rv[t.dataset.rv] = t.value;
+});
+
+/* Taps. Chips update in place (no full redraw) so the page never jumps. */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const a = el.dataset.act;
+  if (a === 'go') { if (el.dataset.view === 'review' || el.dataset.tab === 'waiting') S.rv = null; return go(el.dataset.tab, el.dataset.view, el.dataset.id); }
+  if (a === 'venue') return go('venues', 'venue', el.dataset.id);
+  if (a === 'reportFor') { ensureDraft(); S.draft.venueId = el.dataset.id; saveDraft(); return go('report'); }
+  if (a === 'newFromSearch') { ensureDraft(); S.draft.venueId = '__new'; S.draft.newName = S.q.trim(); saveDraft(); return go('report'); }
+  if (a === 'newReport') { S.draft = blankDraft(); return go('report'); }
+  if (a === 'clearDraft') { if (confirm('Clear this report and start over?')) { S.draft = blankDraft(); localStorage.removeItem(LS_DRAFT); render(); } return; }
+  if (a === 'dj') { S.draft.djName = el.dataset.v; saveDraft();
+    el.parentElement.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === el))); return; }
+  if (a === 'chip' || a === 'multi') {
+    const k = el.dataset.k, v = el.dataset.v, sc = el.dataset.sc;
+    const store = sc === 'a' ? S.draft.answers : S.rv.edits;
+    if (sc === 'e' && !(k in store)) { const r = S.reports.find(x => x.id === S.rv.id); store[k] = r ? r.answers[k] : ''; }
+    if (a === 'chip') {
+      const on = store[k] === v; store[k] = on ? '' : v;
+      el.parentElement.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(!on && c === el)));
+      const txt = el.parentElement.parentElement.querySelector('input[data-k="' + k + '"]'); if (txt) txt.value = '';
+    } else {
+      const arr = Array.isArray(store[k]) ? store[k].slice() : [];
+      const i = arr.indexOf(v); if (i >= 0) arr.splice(i,1); else arr.push(v);
+      store[k] = arr; el.setAttribute('aria-pressed', String(i < 0));
+    }
+    if (sc === 'a') saveDraft();
+    return;
+  }
+  if (a === 'rmPhoto') { delete S.draft.photos[el.dataset.k]; saveDraft(); return render(); }
+  if (a === 'submit') return submitReport();
+  if (a === 'review') { S.rv = null; return go('waiting', 'review', el.dataset.id); }
+  if (a === 'dec') {
+    const k = el.dataset.k, d = el.dataset.d;
+    S.rv.dec[k] = S.rv.dec[k] === d ? '' : d;
+    const y = window.scrollY; render(); window.scrollTo(0, y); return;
+  }
+  if (a === 'bulk') {
+    const r = S.reports.find(x => x.id === S.rv.id);
+    for (const it of reviewItems(r)) {
+      if (S.rv.dec[it.key]) continue;
+      if (el.dataset.d === 'skip' || it.status !== 'conflict') S.rv.dec[it.key] = el.dataset.d;
+    }
+    const y = window.scrollY; render(); window.scrollTo(0, y); return;
+  }
+  if (a === 'vmode') { S.rv.venueMode = el.dataset.v; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+  if (a === 'saveReview') return saveReview();
+  if (a === 'reveal') { el.outerHTML = '<span>' + esc(el.dataset.v) + '</span>'; return; }
+  if (a === 'addApprover') return saveApprovers([...new Set([...S.approvers, el.dataset.v])]);
+  if (a === 'addApproverEmail') {
+    const v = ($('apEmail').value || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { toast('That email does not look right'); return; }
+    return saveApprovers([...new Set([...S.approvers, v])]);
+  }
+  if (a === 'rmApprover') {
+    if (!confirm('Take approver away from ' + (nameForLogin(el.dataset.v) || el.dataset.v) + '?')) return;
+    return saveApprovers(S.approvers.filter(x => x !== el.dataset.v));
+  }
+  if (a === 'copyRules') {
+    try { await navigator.clipboard.writeText(RULES); toast('Copied'); }
+    catch (e2) { const b = $('rulesBox'); b.select(); document.execCommand('copy'); toast('Copied'); }
+    return;
+  }
+  if (a === 'signout') { if (confirm('Sign out of Venue Intel?')) { stopSync(); await fb.signOut(auth); } return; }
+});
+
+/* ================= boot ================= */
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { S.rv = null; go(b.dataset.tab); });
+
+$('gSignIn').onclick = async () => {
+  const em = $('gEmail').value.trim(), pw = $('gPass').value;
+  if (!em || !pw) { $('gErr').textContent = 'Email and password, please.'; return; }
+  $('gErr').textContent = ''; $('gSignIn').textContent = 'Signing in...';
+  try { await ensureFb(); await fb.signInWithEmailAndPassword(auth, em, pw); }
+  catch (e) {
+    $('gSignIn').textContent = 'Sign in';
+    const code = e.code || '';
+    $('gErr').textContent = !code ? 'No connection. Try again when you have signal.'
+      : /invalid|wrong|not-found/i.test(code) ? 'That email and password did not match.' : 'Could not sign in. ' + code;
+  }
+};
+$('gPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('gSignIn').click(); });
+$('gReset').onclick = async () => {
+  const em = $('gEmail').value.trim();
+  if (!em) { $('gErr').textContent = 'Put your email in first.'; return; }
+  try { await ensureFb(); await fb.sendPasswordResetEmail(auth, em);
+        $('gErr').style.color = 'var(--green)'; $('gErr').textContent = 'Reset link sent. Check your email.'; }
+  catch (e) { $('gErr').textContent = 'Could not send that. ' + (e.code || 'no connection'); }
+};
+
+const qs = new URLSearchParams(location.search);
+ensureFb().then(() => {
+  fb.onAuthStateChanged(auth, user => {
+    if (user) {
+      S.uid = user.uid; S.email = (user.email || '').toLowerCase();
+      S.me = nameForLogin(S.email);
+      $('gate').classList.add('hide'); $('app').classList.remove('hide');
+      if (qs.get('tab') === 'waiting') S.route.tab = 'waiting';
+      if (qs.get('venue')) S.route = { tab:'venues', view:'venue', id: qs.get('venue') };
+      startSync(); render();
+    } else {
+      stopSync(); S.uid = ''; S.email = ''; S.me = ''; S.reports = []; S.approvers = [];
+      $('app').classList.add('hide'); $('gate').classList.remove('hide');
+    }
+  });
+}).catch(() => {
+  $('gate').classList.remove('hide');
+  $('gErr').textContent = 'No connection right now. Try again when you have signal.';
+});
+</script>
+</body>
+</html>

@@ -84,6 +84,11 @@
     text-decoration: none;
   }
   nav.tools a:hover { background: var(--cream); }
+  .vi-badge {
+    display: inline-block; min-width: 18px; height: 18px; line-height: 18px;
+    margin-left: 0.4rem; padding: 0 5px; border-radius: 9px;
+    background: #B0303D; color: white; font-size: 0.7rem; font-weight: 700; vertical-align: 1px;
+  }
   .sync-dot {
     display: inline-block;
     width: 7px;
@@ -676,6 +681,9 @@
        this app has no test suite. Add future tools here. -->
   <nav class="tools" aria-label="Team tools">
     <a href="/gear/">Gear Room</a>
+    <!-- Venue Intel, added 2026-12-10. The badge is the number of venue reports
+         waiting for approval; only approvers ever see it (filled in below). -->
+    <a href="/venues/" id="venueIntelLink">Venue Intel<span class="vi-badge" id="viBadge" hidden></span></a>
     <a href="/script-builder/">Script Builder</a>
     <a href="/green-room/thank-you/">Thank-you text</a>
   </nav>
@@ -774,7 +782,10 @@ import {
   getDoc,
   setDoc,
   onSnapshot,
-  serverTimestamp
+  serverTimestamp,
+  collection,
+  query,
+  where
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -1889,7 +1900,34 @@ Wishing you both the best with everything,
   // ----- boot -----
   setSyncDot('connecting');
 
+  /* Venue Intel badge, added 2026-12-10. Approvers only (Corey, plus anyone
+     he adds in Venue Intel > More > Who can approve). Everything here is
+     wrapped so that if Venue Intel is not set up yet, the Green Room carries
+     on exactly as before - the badge just stays hidden. */
+  let viUnsub = null;
+  async function startVenueBadge(user) {
+    const badge = document.getElementById('viBadge');
+    if (viUnsub) { viUnsub(); viUnsub = null; }
+    if (!badge) return;
+    badge.hidden = true;
+    if (!user) return;
+    try {
+      const email = (user.email || '').toLowerCase();
+      let ok = email === 'corey@coscelebrations.com';
+      if (!ok) {
+        const r = await getDoc(doc(db, 'venue_roles', 'main'));
+        ok = r.exists() && Array.isArray(r.data().approvers) && r.data().approvers.includes(email);
+      }
+      if (!ok) return;
+      viUnsub = onSnapshot(query(collection(db, 'venue_reports'), where('status', '==', 'pending')), snap => {
+        badge.textContent = snap.size;
+        badge.hidden = snap.size === 0;
+      }, () => { badge.hidden = true; });
+    } catch (e) { badge.hidden = true; }
+  }
+
   onAuthStateChanged(auth, async (user) => {
+    startVenueBadge(user);
     if (!user) {
       currentUser = null;
       showLoginScreen();
