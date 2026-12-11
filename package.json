@@ -16,6 +16,7 @@
     "audit:links": "python3 scripts/audit.py links",
     "audit:content": "python3 scripts/audit.py content",
     "audit:indexing": "python3 scripts/audit.py indexing",
+    "build:reviews": "node scripts/build-reviews.mjs --verbose",
     "review:add": "python3 scripts/add-review.py",
     "review:view": "python3 scripts/view-reviews.py",
     "review:stats": "python3 scripts/view-reviews.py --stats",
