@@ -422,7 +422,7 @@ function ensureFb(){
 }
 
 const C = { venues:'venue_list', reports:'venue_reports', photos:'venue_photos', roles:'venue_roles' };
-const BUILD = '2026-12-10-b';   // shown at the bottom of More. Bump on any visible change.
+const BUILD = '2026-12-11-a';   // shown at the bottom of More. Bump on any visible change.
 
 /* ---- ROLES ----
    Corey is the OWNER: always an approver, and the only one who can hand the
@@ -469,7 +469,8 @@ const SECTIONS = [
   { id:'wifi',  title:'Wi-Fi' },
   { id:'cell',  title:'Cell signal' },
   { id:'setup', title:'Setup spot' },
-  { id:'tip',   title:'Tip for the next guy' }
+  { id:'tip',   title:'Tip for the next guy' },
+  { id:'other', title:'Anything else?' }
 ];
 const FIELDS = [
   { key:'early_ok',     sec:'early', label:'Is early arrival OK?', type:'chips', opts:['Yes','No','Ask first'] },
@@ -512,17 +513,29 @@ const FIELDS = [
 
   { key:'setup_spot',   sec:'setup', label:'Where the DJ usually sets up', type:'long', ph:'e.g. Left of the dance floor, under the stairs' },
 
-  { key:'tip',          sec:'tip',   label:'Tip for the next guy', type:'long', ph:'The one thing you wish you knew before you walked in' }
+  { key:'tip',          sec:'tip',   label:'Tip for the next guy', type:'long', ph:'The one thing you wish you knew before you walked in' },
+
+  /* Corey 2026-12-11: a catch-all at the bottom for anything the form does not
+     ask about, with its own photos. Shows on the venue page as "Other notes",
+     kept apart from Tips (advice) because these are facts that fit no box. */
+  { key:'other_note',   sec:'other', label:'Anything we did not ask about?', type:'long',
+    ph:'e.g. Bride\'s room is 3 flights up. Kitchen staff blasts music during dinner.' }
 ];
 const FIELD = Object.fromEntries(FIELDS.map(f => [f.key, f]));
 /* Tips pile up instead of replacing each other: every approved tip is kept. */
-const LIST_FIELDS = ['tip'];
+const LIST_FIELDS = ['tip', 'other_note'];
+/* Where each pile-up field is kept on the venue, and its heading there. */
+const LIST_TITLE  = { tips:'Tips from the team', notes:'Other notes' };
 const PHOTO_KINDS = [
   { kind:'load',    label:'Load-in path' },
   { kind:'setup',   label:'Setup spot' },
   { kind:'outlets', label:'Outlets' }
 ];
+/* Up to 3 extra photos in "Anything else?", each with the DJ's own caption. */
+const EXTRA_KINDS = ['extra1','extra2','extra3'];
 const PHOTO_LABEL = Object.fromEntries(PHOTO_KINDS.map(p => [p.kind, p.label]));
+EXTRA_KINDS.forEach(k => { PHOTO_LABEL[k] = 'Extra photo'; });
+const photoLabel = p => (p && p.caption) || PHOTO_LABEL[p && p.kind] || 'Photo';
 
 /* ================= state ================= */
 const S = {
@@ -593,9 +606,9 @@ function isOwner(){ return (S.email||'').toLowerCase() === OWNER_EMAIL; }
    A Firestore entry wins over a starter entry with the same id. */
 function allVenues(){
   const m = {};
-  for (const v of SEED_VENUES) m[v.id] = { ...v, facts:{}, tips:[], photos:[] };
+  for (const v of SEED_VENUES) m[v.id] = { ...v, facts:{}, tips:[], notes:[], photos:[] };
   for (const [id, v] of Object.entries(S.venues)) {
-    m[id] = { ...(m[id]||{}), ...v, id, facts: v.facts||{}, tips: v.tips||[], photos: v.photos||[] };
+    m[id] = { ...(m[id]||{}), ...v, id, facts: v.facts||{}, tips: v.tips||[], notes: v.notes||[], photos: v.photos||[] };
   }
   return Object.values(m).filter(v => !v.hidden).sort((a,b) => String(a.name).localeCompare(String(b.name)));
 }
@@ -693,11 +706,11 @@ function backBtn(label, tab, view, id){
 }
 
 /* ---- VENUES ---- */
-function factCount(v){ return Object.keys(v.facts||{}).length + (v.tips||[]).length; }
+function factCount(v){ return Object.keys(v.facts||{}).length + (v.tips||[]).length + (v.notes||[]).length; }
 function lastConfirmed(v){
   let best = '';
   for (const f of Object.values(v.facts||{})) if (f && f.confirmedAt > best) best = f.confirmedAt;
-  for (const t of (v.tips||[])) if (t && t.date > best) best = t.date;
+  for (const t of [...(v.tips||[]), ...(v.notes||[])]) if (t && t.date > best) best = t.date;
   return best;
 }
 function venueListHtml(){
@@ -743,26 +756,27 @@ function viewVenue(id){
   const waiting = isApprover() ? pendingReports().filter(r => r.venueId === id).length : 0;
   if (waiting) h += '<div class="banner info" style="cursor:pointer" data-act="go" data-tab="waiting"><b>' + waiting + ' report' + (waiting===1?'':'s') + ' waiting</b>Not on this page until you approve.</div>';
   const facts = v.facts || {};
-  const any = Object.keys(facts).length || (v.tips||[]).length || (v.photos||[]).length;
+  const any = Object.keys(facts).length || (v.tips||[]).length || (v.notes||[]).length || (v.photos||[]).length;
   if (!any) h += '<div class="banner info"><b>Nothing approved yet</b>Be the first: tap below after your next gig here.</div>';
   for (const sec of SECTIONS) {
-    if (sec.id === 'tip') continue;
+    if (sec.id === 'tip' || sec.id === 'other') continue;
     const rows = FIELDS.filter(f => f.sec === sec.id && facts[f.key] && !isEmpty(facts[f.key].value));
     if (!rows.length) continue;
     h += '<h2 class="sec cat">' + esc(sec.title) + '</h2><div class="card" style="padding:.2rem 1rem">'
       + rows.map(f => factRow(f.key, facts[f.key])).join('') + '</div>';
   }
-  const tips = (v.tips||[]).slice().sort((a,b) => String(b.date).localeCompare(String(a.date)));
-  if (tips.length) {
-    h += '<h2 class="sec cat">Tips from the team</h2><div class="card" style="padding:.2rem 1rem">'
-      + tips.map(t => '<div class="fact"><div class="val">' + esc(t.text) + '</div><div class="when">'
+  for (const listKey of ['tips','notes']) {
+    const arr = (v[listKey]||[]).slice().sort((a,b) => String(b.date).localeCompare(String(a.date)));
+    if (!arr.length) continue;
+    h += '<h2 class="sec cat">' + LIST_TITLE[listKey] + '</h2><div class="card" style="padding:.2rem 1rem">'
+      + arr.map(t => '<div class="fact"><div class="val">' + esc(t.text) + '</div><div class="when">'
         + esc(t.by||'') + ' &middot; ' + esc(prettyDate(t.date)) + '</div></div>').join('') + '</div>';
   }
   const photos = v.photos || [];
   if (photos.length) {
     h += '<h2 class="sec cat">Photos</h2><div class="photos">'
-      + photos.map(p => '<figure><img data-photo="' + esc(p.id) + '" alt="' + esc(PHOTO_LABEL[p.kind]||'Photo') + '">'
-        + '<figcaption>' + esc(PHOTO_LABEL[p.kind]||'Photo') + ' &middot; ' + esc(prettyDate(p.date)) + '</figcaption></figure>').join('')
+      + photos.map(p => '<figure><img data-photo="' + esc(p.id) + '" alt="' + esc(photoLabel(p)) + '">'
+        + '<figcaption>' + esc(photoLabel(p)) + ' &middot; ' + esc(prettyDate(p.date)) + '</figcaption></figure>').join('')
       + '</div>';
   }
   h += '<button class="btn primary" style="margin-top:1.3rem" data-act="reportFor" data-id="' + esc(v.id) + '">+ Report on this venue</button>';
@@ -824,6 +838,7 @@ function viewReport(){
   h += '</div>';
 
   for (const sec of SECTIONS) {
+    if (sec.id === 'other') continue;   // drawn at the very bottom, after Photos
     const fs = FIELDS.filter(f => f.sec === sec.id);
     h += '<div class="secblk"><h3>' + esc(sec.title) + '</h3>';
     for (const f of fs) {
@@ -841,6 +856,24 @@ function viewReport(){
         + '<label class="btn sm" style="width:auto">' + (has ? 'Change' : 'Add photo')
         + '<input type="file" accept="image/*" data-photo-kind="' + p.kind + '"></label>'
         + (has ? '<button class="btn sm ghost" data-act="rmPhoto" data-k="' + p.kind + '">Remove</button>' : '') + '</div>';
+    }).join('') + '</div>';
+  /* ANYTHING ELSE? - last on purpose: the catch-all after every box above.
+     Photo slots appear one at a time so the form stays short. */
+  const caps = d.captions || {};
+  const shown = EXTRA_KINDS.filter((k, i) => d.photos[k] || i === 0 || d.photos[EXTRA_KINDS[i-1]]);
+  h += '<div class="secblk"><h3>Anything else?</h3>'
+    + '<div class="q"><label class="fl">' + esc(FIELD.other_note.label) + '</label>'
+    + fieldInput(FIELD.other_note, d.answers.other_note, 'a') + '</div>'
+    + '<label class="fl">Extra photos (up to 3)</label>'
+    + shown.map(k => {
+      const has = d.photos[k];
+      return '<div class="phslot" style="flex-wrap:wrap">' + (has ? '<img class="thumb" src="' + has + '" alt="">' : '<span class="thumb"></span>')
+        + '<span class="grow">Extra photo</span>'
+        + '<label class="btn sm" style="width:auto">' + (has ? 'Change' : 'Add photo')
+        + '<input type="file" accept="image/*" data-photo-kind="' + k + '"></label>'
+        + (has ? '<button class="btn sm ghost" data-act="rmPhoto" data-k="' + k + '">Remove</button>'
+          + '<input type="text" data-cap="' + k + '" style="margin-top:.4rem" placeholder="What is this? e.g. Breaker panel behind the bar" value="' + esc(caps[k]||'') + '">' : '')
+        + '</div>';
     }).join('') + '</div>';
   h += '<div class="err" id="fErr"></div>';
   h += '<button class="btn primary" id="fSubmit" data-act="submit" style="margin-top:.3rem">Send to Corey</button>';
@@ -890,8 +923,9 @@ async function submitReport(){
   const writes = [], photos = [];
   for (const kind of photoKinds) {
     const pref = fb.doc(fb.collection(db, C.photos));
-    photos.push({ id: pref.id, kind });
-    writes.push(fb.setDoc(pref, { reportId: rref.id, kind, data: d.photos[kind], byUid: S.uid, at: fb.serverTimestamp() }));
+    const caption = ((d.captions||{})[kind] || '').trim();
+    photos.push(caption ? { id: pref.id, kind, caption } : { id: pref.id, kind });
+    writes.push(fb.setDoc(pref, { reportId: rref.id, kind, caption, data: d.photos[kind], byUid: S.uid, at: fb.serverTimestamp() }));
   }
   writes.push(fb.setDoc(rref, {
     status: 'pending',
@@ -939,7 +973,7 @@ function reviewItems(r){
     const status = isEmpty(cur) ? 'new' : (norm(cur) === norm(rep) ? 'same' : 'conflict');
     items.push({ key:f.key, label:f.short || f.label, rep, cur, curAt: facts[f.key] ? facts[f.key].confirmedAt : '', status });
   }
-  for (const p of (r.photos||[])) items.push({ key:'photo:' + p.id, label:'Photo: ' + (PHOTO_LABEL[p.kind]||p.kind), photo:p, status:'new' });
+  for (const p of (r.photos||[])) items.push({ key:'photo:' + p.id, label:'Photo: ' + photoLabel(p), photo:p, status:'new' });
   return items;
 }
 function viewWaiting(){
@@ -979,7 +1013,7 @@ function cmpHtml(it){
   }
   const list = LIST_FIELDS.includes(it.key);
   h += '<div class="cols"><div class="col' + (isEmpty(it.cur) ? ' none' : '') + '"><small>Venue page now</small>'
-    + (list ? 'Added to the tips list' : (isEmpty(it.cur) ? 'Nothing yet' : esc(fmt(it.key, it.cur))
+    + (list ? (it.key === 'tip' ? 'Added to the tips list' : 'Added to Other notes') : (isEmpty(it.cur) ? 'Nothing yet' : esc(fmt(it.key, it.cur))
       + (it.curAt ? '<small style="margin-top:.25rem;text-transform:none;letter-spacing:0">confirmed ' + esc(prettyDate(it.curAt)) + '</small>' : '')))
     + '</div><div class="col"><small>This report</small>' + esc(fmt(it.key, it.rep)) + '</div></div>';
   h += '<div class="dec">'
@@ -1042,16 +1076,16 @@ async function saveReview(){
   }
   const decisions = {};
   for (const it of items) decisions[it.key] = (vid ? rv.dec[it.key] : 'skip') || 'skip';
-  const facts = {}, tips = [], photos = [];
+  const facts = {}, tips = [], notes = [], photos = [];
   const when = r.eventDate || today();
   if (vid) {
     const v = venueById(vid) || { facts:{} };
     for (const it of items) {
       const dsc = decisions[it.key];
       if (dsc === 'skip') continue;
-      if (it.photo) { photos.push({ id: it.photo.id, kind: it.photo.kind, by: r.djName, date: when, reportId: r.id }); continue; }
+      if (it.photo) { const ph = { id: it.photo.id, kind: it.photo.kind, by: r.djName, date: when, reportId: r.id }; if (it.photo.caption) ph.caption = it.photo.caption; photos.push(ph); continue; }
       const val = dsc === 'edit' && (it.key in rv.edits) ? rv.edits[it.key] : it.rep;
-      if (LIST_FIELDS.includes(it.key)) { if (!isEmpty(val)) tips.push({ text: String(val), by: r.djName, date: when, reportId: r.id }); continue; }
+      if (LIST_FIELDS.includes(it.key)) { if (!isEmpty(val)) (it.key === 'tip' ? tips : notes).push({ text: String(val), by: r.djName, date: when, reportId: r.id }); continue; }
       if (isEmpty(val)) continue;
       const old = (v.facts||{})[it.key];
       /* A "Same" confirm moves the date forward, never back: approving an old
@@ -1064,10 +1098,11 @@ async function saveReview(){
   $('rvSave').disabled = true; $('rvSave').textContent = 'Saving...';
   try {
     const b = fb.writeBatch(db);
-    if (vid && (Object.keys(facts).length || tips.length || photos.length || newVenue)) {
+    if (vid && (Object.keys(facts).length || tips.length || notes.length || photos.length || newVenue)) {
       const base = venueById(vid);
       const payload = { facts, updatedAt: fb.serverTimestamp(), name: newVenue ? newVenue.name : (base ? base.name : vid), city: newVenue ? newVenue.city : (base ? base.city||'' : '') };
       if (tips.length) payload.tips = fb.arrayUnion(...tips);
+      if (notes.length) payload.notes = fb.arrayUnion(...notes);
       if (photos.length) payload.photos = fb.arrayUnion(...photos);
       if (newVenue) { payload.createdAt = fb.serverTimestamp(); payload.addedFromReport = r.id; }
       b.set(fb.doc(db, C.venues, vid), payload, { merge: true });
@@ -1078,7 +1113,7 @@ async function saveReview(){
                 by: S.me || S.email, byEmail: S.email, at: fb.serverTimestamp(), atLocal: new Date().toISOString() }
     });
     await b.commit();
-    const n = Object.keys(facts).length + tips.length + photos.length;
+    const n = Object.keys(facts).length + tips.length + notes.length + photos.length;
     toast(n ? n + ' thing' + (n===1?'':'s') + ' added to the venue page' : 'Saved. Nothing added.');
     S.rv = null; go('waiting');
   } catch (e) {
@@ -1136,7 +1171,7 @@ function viewRaw(id){
   }
   h += '</div>';
   if ((r.photos||[]).length) h += '<div class="photos">' + r.photos.map(p => '<figure><img data-photo="' + esc(p.id) + '" alt=""><figcaption>'
-    + esc(PHOTO_LABEL[p.kind]||'') + (dec['photo:' + p.id] ? ' &middot; ' + label[dec['photo:' + p.id]] : '') + '</figcaption></figure>').join('') + '</div>';
+    + esc(photoLabel(p)) + (dec['photo:' + p.id] ? ' &middot; ' + label[dec['photo:' + p.id]] : '') + '</figcaption></figure>').join('') + '</div>';
   if (r.review) h += '<p class="tiny" style="margin-top:.8rem">Reviewed by ' + esc(r.review.by) + ' ' + esc(r.review.atLocal ? new Date(r.review.atLocal).toLocaleString() : '') + '</p>';
   else h += '<button class="btn primary" style="margin-top:.8rem" data-act="review" data-id="' + esc(r.id) + '">Review it now</button>';
   return h;
@@ -1262,6 +1297,7 @@ document.addEventListener('input', e => {
     }
   }
   if (t.dataset && t.dataset.rv && S.rv) S.rv[t.dataset.rv] = t.value;
+  if (t.dataset && t.dataset.cap && S.draft) { S.draft.captions = S.draft.captions || {}; S.draft.captions[t.dataset.cap] = t.value; saveDraft(); }
 });
 document.addEventListener('change', e => {
   const t = e.target;
@@ -1296,7 +1332,7 @@ document.addEventListener('click', async e => {
     if (sc === 'a') saveDraft();
     return;
   }
-  if (a === 'rmPhoto') { delete S.draft.photos[el.dataset.k]; saveDraft(); return render(); }
+  if (a === 'rmPhoto') { delete S.draft.photos[el.dataset.k]; if (S.draft.captions) delete S.draft.captions[el.dataset.k]; saveDraft(); return render(); }
   if (a === 'submit') return submitReport();
   if (a === 'review') { S.rv = null; return go('waiting', 'review', el.dataset.id); }
   if (a === 'dec') {
