@@ -3,6 +3,14 @@
 
 ---
 
+## Session: December 11, 2026 - /reviews/ page live
+
+- **New page: https://coscelebrations.com/reviews/** - 351 review cards (607 sheet rows, cross-posts merged, same-couple twins dropped). Static HTML, rebuilt from the "Website Feed" sheet tab on every Netlify build (`scripts/build-reviews.mjs`, fallback CSV in `scripts/reviews/`). The "Weekly reviews" build hook refreshes it.
+- Target keywords: "COS Celebrations reviews", "St. Augustine / Jacksonville wedding DJ reviews". No Review/AggregateRating schema on purpose.
+- Filter deep links for DJ bios and venue pages: `/reviews/?person=cj`, `/reviews/?venue=tpc-sawgrass`, `/reviews/?platform=the-knot`. Only 10 venues are tagged in the sheet so far - tag more to make the venue filter useful.
+- "Reviews" added to the main nav on all 123 pages; added to sitemap.xml.
+- Homepage now says 600+ five-star reviews. **City/venue pages and the aggregateRating schema elsewhere still say 500+** - not changed yet.
+
 ## Session: October 22, 2026 - Agent wave shipped: Tampa push, sax phrasing, technical fixes, queue guard, three bake-offs
 
 Plan: `~/.claude/plans/lucky-waddling-sunrise.md`. Corey's decisions: **Tampa is a go** ("starting
